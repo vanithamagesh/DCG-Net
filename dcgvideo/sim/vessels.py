@@ -1,9 +1,3 @@
-"""Procedural fundus images with exact vessel, vein and FOV masks.
-
-Used to test the video pipeline without any downloaded data and as an optional extra source of synthetic
-training clips. The images are schematic (branching trees from the optic disc on an orange background with
-texture), not photo-realistic.
-"""
 from __future__ import annotations
 
 import cv2
@@ -11,7 +5,6 @@ import numpy as np
 
 
 def _grow(segs, rng, x, y, angle, width, depth, fov_c, fov_r, vein):
-    """Recursively grow one vessel: a random-walk polyline that thins and branches."""
     pts = [(x, y)]
     step = 6.0
     while width >= 0.7 and depth < 7:
@@ -32,27 +25,25 @@ def _grow(segs, rng, x, y, angle, width, depth, fov_c, fov_r, vein):
 
 
 def procedural_fundus(size=512, seed=0):
-    """Returns dict(image uint8 HxWx3, mask bool, vein bool, fov bool, disc=(cx, cy, r))."""
     rng = np.random.default_rng(seed)
-    S = size; ss = 2                                          # supersampling factor for anti-aliased masks
+    S = size; ss = 2
     fov_c = (S / 2, S / 2); fov_r = 0.47 * S
     disc_r = S * rng.uniform(0.05, 0.065)
     side = rng.choice([-1, 1])
     disc = (S / 2 + side * S * rng.uniform(0.17, 0.24), S / 2 + S * rng.normal(0, 0.02), disc_r)
     segs = []
-    # four arcades (upper/lower temporal, upper/lower nasal), each with a vein and an artery
     temporal = np.pi if side > 0 else 0.0
     for base in (temporal - 0.9, temporal + 0.9, temporal + np.pi - 0.6, temporal + np.pi + 0.6):
         for vein in (True, False):
             a = base + rng.normal(0, 0.12) + (0.12 if vein else -0.12)
             w0 = S / 512 * (rng.uniform(4.2, 5.2) if vein else rng.uniform(3.2, 4.0))
             if abs(np.cos(base - temporal)) < 0.5:
-                w0 *= 0.75                                    # nasal vessels are thinner
+                w0 *= 0.75
             x0 = disc[0] + 0.3 * disc_r * np.cos(a); y0 = disc[1] + 0.3 * disc_r * np.sin(a)
             _grow(segs, rng, x0, y0, a, w0, 0, fov_c, fov_r, vein)
     hi = np.zeros((S * ss, S * ss), np.uint8); hv = np.zeros_like(hi)
     for pts, w, vein in sorted(segs, key=lambda s: s[1]):
-        p = np.round(pts * ss * 8).astype(np.int32)           # 3 fractional bits
+        p = np.round(pts * ss * 8).astype(np.int32)
         th = max(1, int(round(w * ss)))
         cv2.polylines(hi, [p], False, 255, th, cv2.LINE_AA, shift=3)
         if vein:
@@ -62,7 +53,6 @@ def procedural_fundus(size=512, seed=0):
     yy, xx = np.mgrid[0:S, 0:S].astype(np.float32)
     rr = np.hypot(xx - fov_c[0], yy - fov_c[1]) / fov_r
     fov = rr <= 1.0
-    # background: orange-red, darker towards the periphery, with low-frequency texture
     tex = cv2.GaussianBlur(rng.normal(0, 1, (S, S)).astype(np.float32), (0, 0), S / 40)
     tex = tex / (tex.std() + 1e-6)
     base = np.array([0.78, 0.38, 0.16], np.float32)

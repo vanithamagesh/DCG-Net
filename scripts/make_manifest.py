@@ -1,20 +1,10 @@
-"""Write a clip manifest (see dcgvideo/io.py) by scanning a folder of videos.
-
-Every video file (mp4/avi/mov/mkv) or frame folder under --videos becomes a row; a vessel mask is matched by
-file stem under --masks (e.g. clip123.mp4 <-> clip123.png). Annotated-frame indices, SVP labels, patient and
-clinic ids can be merged from a CSV (--labels, column clip_id plus any of ann_frame, svp, patient, clinic, fps).
-Check the result by hand: dataset releases differ in naming, so adapt the matching rules if needed.
-
-  python scripts/make_manifest.py --videos data/rvd/videos --masks data/rvd/masks --labels data/rvd/labels.csv \
-      --out data/rvd/manifest.csv
-"""
 import argparse
 import csv
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from dcgvideo.io import IMG_EXT, ClipRecord, write_manifest  # noqa: E402
+from dcgvideo.io import IMG_EXT, ClipRecord, write_manifest
 
 VID_EXT = {".mp4", ".avi", ".mov", ".mkv", ".m4v"}
 

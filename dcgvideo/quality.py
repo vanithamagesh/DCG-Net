@@ -1,4 +1,3 @@
-"""Per-frame quality: sharpness, glare and visible field. Used to weight frames in fusion and to skip bad ones."""
 from __future__ import annotations
 
 import cv2
@@ -6,7 +5,6 @@ import numpy as np
 
 
 def frame_quality(frame, valid=None):
-    """Returns dict(sharpness, glare, field, score in [0, 1])."""
     g = frame[..., 1].astype(np.float32)
     if valid is None:
         valid = frame.max(-1) > 15
@@ -21,7 +19,6 @@ def frame_quality(frame, valid=None):
 
 
 def relative_scores(scores, floor=0.05):
-    """Normalise raw scores within a video so the best frames get weight ~1; frames below `floor` get 0."""
     s = np.asarray(scores, np.float64)
     if s.max() <= 0:
         return np.zeros_like(s)

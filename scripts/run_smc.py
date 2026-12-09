@@ -1,12 +1,3 @@
-"""Run the Sequential Monte Carlo video pipeline on every clip of a manifest.
-
-  python scripts/run_smc.py --manifest data/rvd/manifest.csv --weights runs_video/s2/model.pt --out runs_smc
-
-Per clip, writes <clip_id>.npz (fused probability, epistemic / temporal uncertainty, coverage, registration
-parameters, ESS, costs, Monte Carlo width draws) and a row of results.jsonl. If the manifest gives the annotated
-frame and its mask, the fused map is evaluated on that frame (it is used as the reference frame) and compared with
-the single-frame prediction.
-"""
 import argparse
 import json
 import math
@@ -18,21 +9,20 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgnet as D  # noqa: E402
-import dcgvideo as V  # noqa: E402
-from dcgvideo.metrics import cldice, dice  # noqa: E402
-from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_error  # noqa: E402
+import dcgnet as D
+import dcgvideo as V
+from dcgvideo.metrics import cldice, dice
+from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_error
 
 
 def _clean(x):
-    """NaN -> None so that results.jsonl is strict JSON."""
     if isinstance(x, dict):
         return {k: _clean(v) for k, v in x.items()}
     return None if isinstance(x, float) and math.isnan(x) else x
 
 
 def main():
-    warnings.filterwarnings("ignore", category=RuntimeWarning)           # all-NaN medians on clips without vessels
+    warnings.filterwarnings("ignore", category=RuntimeWarning)
     ap = argparse.ArgumentParser()
     ap.add_argument("--manifest", required=True); ap.add_argument("--weights", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--p-drop", type=float, default=None, help="override the checkpoint's dropout rate (needed for MC dropout on a model trained without it: use MC TTA instead)")

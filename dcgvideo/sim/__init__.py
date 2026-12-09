@@ -1,1 +1,1 @@
-"""Monte Carlo video synthesis."""
+pass

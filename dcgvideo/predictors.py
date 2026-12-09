@@ -1,8 +1,3 @@
-"""Per-frame probability predictors for VideoSMC.
-
-make_dcgnet_predictor   DCG-Net with MC dropout (or MC test-time augmentation when the model has no dropout)
-make_oracle_predictor   noisy, blurred ground truth: for testing registration and fusion without a trained model
-"""
 from __future__ import annotations
 
 import cv2
@@ -25,8 +20,6 @@ def make_dcgnet_predictor(model, T=10, device="cpu", keep=8, method="dropout", s
 
 
 def make_oracle_predictor(masks_by_frame, noise=0.15, blur=1.0, miss_rate=0.1, K=8, seed=0):
-    """masks_by_frame: list of T boolean masks aligned with the frames passed to VideoSMC (called in any order).
-    Each call returns a corrupted probability map plus K 'MC samples' with independent corruption."""
     rng = np.random.default_rng(seed)
     lookup = {}
 

@@ -1,4 +1,3 @@
-"""Datasets, input representation and patch sampling for DCG-Net."""
 from __future__ import annotations
 
 import gzip
@@ -14,12 +13,10 @@ from scipy import ndimage as ndi
 from skimage.morphology import skeletonize
 from torch.utils.data import Dataset
 
-# images of each official training set held out for checkpoint and threshold selection
 VAL_IDS = {"DRIVE": {"22", "27", "34", "39"}, "CHASE": {"09L", "09R", "10L", "10R"}}
 
 
 def features(image):
-    """Five input channels: RGB, CLAHE green, gamma-corrected CLAHE grey, each scaled to [-1, 1]."""
     clahe = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8))
     green = clahe.apply(image[..., 1])
     grey = clahe.apply(cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)).astype(np.float32) / 255.0
@@ -29,8 +26,6 @@ def features(image):
 
 
 def fov_from_image(image):
-    """FOV mask for datasets without one (CHASE_DB1, STARE): red channel > 15, 5x5 opening,
-    hole filling, largest component, two 3x3 erosions."""
     m = image[..., 0] > 15
     m = ndi.binary_fill_holes(ndi.binary_opening(m, np.ones((5, 5))))
     lab, n = ndi.label(m)
@@ -40,9 +35,6 @@ def fov_from_image(image):
 
 
 class Case:
-    """One image with target, FOV, and the thin/thick/centreline masks used for sampling and evaluation.
-    A vessel pixel is thin when the radius at its nearest centreline point is at most 2 pixels."""
-
     def __init__(self, cid, image, target, fov):
         self.id, self.image = cid, image
         self.target, self.fov = target.astype(np.float32), fov.astype(np.float32)
@@ -59,7 +51,6 @@ class Case:
 
 
 def load_dataset(root, name, split):
-    """DRIVE / CHASE in the folder layout of the SGL repository (HR/, VE/, mask/); split = 'train' or 'test'."""
     root = Path(root); cases = []
     if name == "DRIVE":
         folder = root / ("DRIVE" if split == "train" else "DRIVET")
@@ -84,7 +75,6 @@ def load_dataset(root, name, split):
 
 
 def load_stare(root):
-    """All 20 STARE images with the first observer's (A. Hoover) labels; .gz files are unpacked in place."""
     root = Path(root)
     for g in root.rglob("*.gz"):
         out = g.with_suffix("")
@@ -101,9 +91,6 @@ def load_stare(root):
 
 
 class Patches(Dataset):
-    """Random square patches. Centre drawn from thin-vessel pixels (p = 0.35), any vessel pixel (0.30)
-    or any FOV pixel (0.35). Label-preserving augmentation: 90-degree rotations, flips, intensity jitter."""
-
     def __init__(self, cases, n, patch, seed):
         self.cases, self.n, self.patch, self.seed = cases, n, patch, seed
         self.coords = [[np.argwhere(c.thin > 0), np.argwhere(c.target > 0), np.argwhere(c.fov > 0)] for c in cases]

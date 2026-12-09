@@ -1,13 +1,3 @@
-"""Training for video: still-image patches + Monte Carlo synthetic clips with a temporal-consistency term.
-
-Stage S1 (pretrain): each step combines
-  * a batch of still-image patches (dcgnet.data.Patches) with the DCG-Net loss, and
-  * a batch of synthetic clips (SyntheticVideoDataset) with the DCG-Net loss on every frame plus
-    lambda_tc * L_tc, where L_tc is the mean absolute difference between the probability of frame t and the
-    probability of frame t-1 warped onto frame t with the simulator's exact transform (valid pixels only).
-Stage S2 (fine-tune on annotated video frames) reuses dcgnet.engine.train with cfg["init"] (see scripts/train_video.py).
-Checkpoints use the DCG-Net format (model, cfg, threshold), so dcgnet.load_checkpoint reads them.
-"""
 from __future__ import annotations
 
 import copy
@@ -34,14 +24,11 @@ S1_CFG = dict(width=32, p_drop=0.1, patch=384, batch=4, clip_batch=2, clip_T=3, 
 
 
 def temporal_consistency_loss(prob, A, valid):
-    """prob: B x T x 1 x H x W probabilities; A: B x T x 2 x 3 (source -> frame); valid: B x T x 1 x H x W.
-    Warps frame t-1 onto frame t with the known motion and returns the masked mean |p_t - warp(p_{t-1})|."""
     B, T, _, H, W = prob.shape
     if T < 2:
         return prob.new_zeros(())
     losses = []
     for t in range(1, T):
-        # output (frame t) -> input (frame t-1):  A_{t-1} . A_t^{-1}
         M = torch.stack([torch.tensor(G.compose(A[b, t - 1].detach().cpu().double().numpy(),
                                                 G.invert(A[b, t].detach().cpu().double().numpy())), dtype=prob.dtype)
                          for b in range(B)]).to(prob.device)
@@ -57,7 +44,6 @@ def _collate(items):
 
 
 def pretrain(cfg, still_cases, clip_dataset, val_cases, out_dir, device, log=print):
-    """Stage S1. Returns (EMA model, validation-selected threshold); writes model.pt and history.json."""
     cfg = dict(S1_CFG, **cfg); out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(cfg["seed"]); np.random.seed(cfg["seed"]); random.seed(cfg["seed"])
     model = DCGNet(cfg["width"], p_drop=cfg["p_drop"])

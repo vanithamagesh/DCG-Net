@@ -1,11 +1,3 @@
-"""SVP detection from the Monte Carlo width draws written by run_smc.py.
-
-  python scripts/svp_eval.py --manifest data/rvd/manifest.csv --runs runs_smc --out runs_smc/svp.json
-
-Features per clip come from dcgvideo.svp.classifier.analyse_draws; a logistic regression is evaluated with
-patient-grouped cross-validation (no patient in both training and test folds). Reports AUROC with a
-patient-level bootstrap CI, Brier score and ECE of the predicted SVP probability, and the out-of-fold predictions.
-"""
 import argparse
 import json
 import sys
@@ -14,10 +6,10 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgvideo as V  # noqa: E402
-from dcgvideo.metrics import hierarchical_bootstrap  # noqa: E402
-from dcgvideo.svp.classifier import FEATURES, SVPClassifier, analyse_draws  # noqa: E402
-from dcgnet.uq import brier_score, expected_calibration_error  # noqa: E402
+import dcgvideo as V
+from dcgvideo.metrics import hierarchical_bootstrap
+from dcgvideo.svp.classifier import FEATURES, SVPClassifier, analyse_draws
+from dcgnet.uq import brier_score, expected_calibration_error
 
 
 def main():

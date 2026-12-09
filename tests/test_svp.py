@@ -18,11 +18,11 @@ def test_permutation_test_detects_pulsation():
     r1 = permutation_test(_series(True, rng), 25.0, n_perm=300, rng=rng)
     assert r1["p"] < 0.01 and abs(r1["freq"] - 1.2) < 0.1
     ps = [permutation_test(_series(False, rng), 25.0, n_perm=200, rng=rng)["p"] for _ in range(20)]
-    assert np.mean(np.array(ps) < 0.05) <= 0.2              # roughly controls false positives
+    assert np.mean(np.array(ps) < 0.05) <= 0.2
 
 
 def test_soft_width_of_a_bar():
-    prob = np.zeros((40, 40), np.float32); prob[:, 18:23] = 1.0    # 5 px wide vertical vessel
+    prob = np.zeros((40, 40), np.float32); prob[:, 18:23] = 1.0
     prof = Profiles(np.array([[20.0, 20.0]]), np.array([[1.0, 0.0]]), np.arange(-8, 8.01, 0.5), 0.5)
     assert abs(soft_widths(prob, prof)[0] - 5.0) < 0.6
 

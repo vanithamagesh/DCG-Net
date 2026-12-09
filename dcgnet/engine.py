@@ -1,4 +1,3 @@
-"""Training, validation, test-time augmentation and pooled FOV metrics."""
 from __future__ import annotations
 
 import copy
@@ -19,10 +18,8 @@ from .model import DCGNet, count_parameters
 DEFAULT_CFG = dict(width=32, patch=384, batch=4, steps=6000, lr=1e-3, val_every=1000, workers=2, seed=1, p_drop=0.0, init=None)
 
 
-# ---------------------------------------------------------------- inference
 @torch.inference_mode()
 def predict(model, case, device, tta=True):
-    """Vessel probability map; four flip views averaged when tta=True."""
     x = torch.from_numpy(case.x.transpose(2, 0, 1)).float()[None].to(device)
     outs = []
     for dims in ([(), (-1,), (-2,), (-2, -1)] if tta else [()]):
@@ -37,7 +34,6 @@ def predict_ensemble(models, case, device):
     return np.mean([predict(m, case, device) for m in models], 0)
 
 
-# ---------------------------------------------------------------- metrics (pooled over FOV pixels)
 def counts(p, c, t):
     v = c.fov > 0; y = c.target > 0; b = (p >= t) & v
     return {"tp": int((b & y).sum()), "fp": int((b & ~y & v).sum()), "fn": int((~b & y & v).sum()), "tn": int((~b & ~y & v).sum()),
@@ -60,7 +56,6 @@ def summarize(cnts, probs=None, targets=None):
 
 
 def evaluate(probs, cases, thresholds):
-    """probs: id -> probability map; thresholds: float or id -> float. Returns (pooled summary, per-image rows)."""
     thr = (lambda i: thresholds[i]) if isinstance(thresholds, dict) else (lambda i: thresholds)
     cn, ps, ys, rows = [], [], [], []
     for c in cases:
@@ -70,18 +65,15 @@ def evaluate(probs, cases, thresholds):
 
 
 def best_threshold(probs, cases, lo=0.30, hi=0.70):
-    """Pooled validation F1 over a threshold grid (step 0.02); returns (f1, threshold)."""
     p = np.concatenate([probs[c.id][c.fov > 0] for c in cases]); y = np.concatenate([c.target[c.fov > 0] for c in cases]) > 0
     return max((float(2 * ((p >= t) & y).sum() / ((p >= t).sum() + y.sum() + 1e-12)), round(float(t), 2)) for t in np.arange(lo, hi + 1e-3, 0.02))
 
 
-# ---------------------------------------------------------------- training
 def train(cfg, train_cases, val_cases, out_dir, device, log=print):
-    """Train one DCG-Net; the EMA weights with the best validation F1 are saved with their threshold."""
     cfg = dict(DEFAULT_CFG, **cfg); out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(cfg["seed"]); np.random.seed(cfg["seed"]); random.seed(cfg["seed"])
     model = DCGNet(cfg["width"], p_drop=cfg["p_drop"])
-    if cfg["init"]:                                             # fine-tuning: start from an existing checkpoint
+    if cfg["init"]:
         model.load_state_dict(torch.load(cfg["init"], map_location="cpu", weights_only=False)["model"])
     model = model.to(device); ema = copy.deepcopy(model).eval()
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=1e-4)
@@ -96,7 +88,7 @@ def train(cfg, train_cases, val_cases, out_dir, device, log=print):
         model.train(); opt.zero_grad(set_to_none=True)
         with torch.autocast("cuda", dtype=torch.float16, enabled=cuda):
             out = model(x)
-        out = {k: o.float() for k, o in out.items()}          # all loss terms in fp32
+        out = {k: o.float() for k, o in out.items()}
         loss = dcgnet_loss(out, y, v, sk, step / cfg["steps"])
         if not torch.isfinite(loss):
             bad += 1
@@ -105,7 +97,7 @@ def train(cfg, train_cases, val_cases, out_dir, device, log=print):
         bad = 0
         scaler.scale(loss).backward(); scaler.unscale_(opt); nn.utils.clip_grad_norm_(model.parameters(), 3.0)
         scaler.step(opt); scaler.update(); sch.step()
-        with torch.no_grad():                                   # EMA of weights and BN statistics
+        with torch.no_grad():
             dec = min(0.999, (1 + step) / (10 + step))
             for e, p in zip(ema.parameters(), model.parameters()): e.lerp_(p, 1 - dec)
             for e, p in zip(ema.buffers(), model.buffers()):

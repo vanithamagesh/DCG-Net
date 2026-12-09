@@ -1,9 +1,3 @@
-"""VideoSMC: per-frame Monte Carlo vessel probabilities -> particle-filter registration -> fused vessel map with
-uncertainty -> Monte Carlo vein-width series for SVP analysis.
-
-Processing order: the reference frame first (it defines the canvas), then forward to the last frame, then
-backward from the reference to the first frame (the filter is restarted at the reference for the backward pass).
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -26,26 +20,24 @@ from .refine import icp_refine
 @dataclass
 class SMCConfig:
     n_particles: int = 256
-    fusion_particles: int = 0         # particles drawn per frame for mixture fusion; 0 = fuse at the weighted-mean
-                                      #   estimate (sharper; registration uncertainty then enters only via `temporal`)
-    width_draws: int = 16             # Monte Carlo draws of the width series (dropout sample x particle)
-    pad: float = 0.25                 # canvas margin, fraction of the frame size, for frames that drift away
+    fusion_particles: int = 0
+    width_draws: int = 16
+    pad: float = 0.25
     sigma: tuple = (3.0, 3.0, 0.008, 0.004)
-    prior_sd: tuple = (float("inf"), float("inf"), 0.15, 0.08)   # prior on rotation / log-scale vs the reference
-    icp_iters: int = 8                # trimmed ICP refinement of the particle cloud after each update (0 = off)
+    prior_sd: tuple = (float("inf"), float("inf"), 0.15, 0.08)
+    icp_iters: int = 8
     p_jump: float = 0.05
     jump_scale: float = 6.0
     n_anneal: int = 3
     beta: float = 12.0
     tau: float = 6.0
-    tau_max: float = 24.0             # truncation of the first (coarse) annealing layer
-    gate_abs: float = 0.75            # a frame is fused only if its registration cost is below
-    gate_mult: float = 1.75           #   max(gate_abs, gate_mult * running median of the registration costs)
-    rescue_radius: float = 48.0       # translation grid search (px) when the cost is above the gate
-    ref_update_every: int = 1         # rebuild the reference distance map every k frames
-    pooling: str = "linear"          # fusion pooling: "linear" or "logodds" (see smc.fusion)
-    anchor_weight: float = 5.0        # weight of the reference frame in the fused map, relative to other frames:
-                                      #   it anchors the canvas so that small registration errors cannot accumulate
+    tau_max: float = 24.0
+    gate_abs: float = 0.75
+    gate_mult: float = 1.75
+    rescue_radius: float = 48.0
+    ref_update_every: int = 1
+    pooling: str = "linear"
+    anchor_weight: float = 5.0
     min_quality: float = 0.05
     fps: float = 25.0
     seed: int = 0
@@ -54,8 +46,6 @@ class SMCConfig:
 
 
 class VideoSMC:
-    """predict_fn(frame uint8 H x W x 3) -> dict(mean, var[, samples K x H x W]) (see dcgvideo.predictors)."""
-
     def __init__(self, predict_fn, cfg=SMCConfig()):
         self.predict_fn, self.cfg = predict_fn, cfg
 
@@ -74,19 +64,17 @@ class VideoSMC:
         theta = np.full((T, 4), np.nan); ess = np.full(T, np.nan); cost = np.full(T, np.nan)
         fused = np.zeros(T, bool); rescued = np.zeros(T, bool); preds = {}; observed = []
 
-        def pred(t):                      # only the reference frame's prediction is kept (memory on long videos)
+        def pred(t):
             if t == ref:
                 if ref not in preds:
                     preds[ref] = self.predict_fn(frames[ref])
                 return preds[ref]
             return self.predict_fn(frames[t])
 
-        # ---- reference frame defines the canvas
         p0 = pred(ref); A_id = torch.tensor([[[1.0, 0, px], [0, 1.0, py]]], dtype=torch.float64)
         fus.add(p0["mean"], p0["var"], valid[ref], A_id, quality=cfg.anchor_weight * max(q[ref], 1e-3)); theta[ref] = 0; fused[ref] = True
         D, V, NN = lik.reference(*self._ref_maps(fus), with_nearest=True)
 
-        # ---- Monte Carlo width draws: profiles on the reference frame, followed through the video
         widths = None
         if with_widths:
             disc = disc or locate_disc(frames[ref], valid[ref])
@@ -103,7 +91,7 @@ class VideoSMC:
             idx = pf.draw(cfg.width_draws)
             samples = p.get("samples")
             for s, i in enumerate(idx):
-                A = G.similarity(pf.theta[i], center)                          # frame -> reference
+                A = G.similarity(pf.theta[i], center)
                 c = G.apply(G.invert(A), coords_ref.reshape(-1, 2)).reshape(coords_ref.shape)
                 m = samples[s % len(samples)] if samples is not None and len(samples) else p["mean"]
                 ws = soft_widths(m, prof, c)
@@ -126,7 +114,6 @@ class VideoSMC:
                     pts_np, w_np = pts.cpu().numpy().astype(np.float64), w.cpu().numpy().astype(np.float64)
 
                     def refine(tau0):
-                        """ICP move: refine the weighted-mean particle and shift the cloud by the same change."""
                         if not cfg.icp_iters:
                             return
                         th0 = pf.estimate(); A0 = G.similarity(th0, center); A0[:, 2] += (px, py)
@@ -137,13 +124,12 @@ class VideoSMC:
                         if est_cost() > c0:
                             pf.theta = old_theta
                     diag = pf.update(ll, pad=(px, py)); refine(cfg.tau); ess[t] = diag["ess"]; c = est_cost()
-                    if (c > gate or not observed) and cfg.rescue_radius > 0:   # lost track (saccade), or no cost
-                        # statistics yet: re-seed by grid search and refine, keep whichever registration is better
+                    if (c > gate or not observed) and cfg.rescue_radius > 0:
                         saved = (pf.theta.copy(), pf.logw.copy(), diag)
                         pf.rescue(lambda A: lik.cost(A, pts, w, D, V, cfg.tau_max), cfg.rescue_radius, pad=(px, py))
                         refine(cfg.tau_max / 2)
                         diag2 = pf.update(ll, pad=(px, py)); refine(cfg.tau); c2 = est_cost()
-                        if c2 < c:                                     # keep the rescued particles only if better
+                        if c2 < c:
                             c, diag, rescued[t] = c2, diag2, True
                         else:
                             pf.theta, pf.logw, diag = saved

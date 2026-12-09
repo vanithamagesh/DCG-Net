@@ -127,6 +127,8 @@ The DCG-Net model above is unchanged. It only gains an optional `p_drop` argumen
 See [docs/VIDEO.md](docs/VIDEO.md).
 
 ```bash
-python -m pytest -q tests
-python scripts/demo_video.py --out demo_out
+bash scripts/run_synthetic.sh
 ```
+
+This runs the tests, the demo, the synthetic benchmark and the ablation, and writes the results to `results/`.
+The included results are from simulated clips only; the method has not yet been run on real video.

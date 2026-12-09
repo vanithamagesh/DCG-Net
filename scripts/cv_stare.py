@@ -1,16 +1,3 @@
-"""DCG-Net on STARE with four-fold cross-validation (GPU).
-
-Protocol (fixed before any test image is seen):
-  * the 20 STARE images are sorted by name and split into four folds of five images;
-  * for each fold, the other 15 images are used for training, of which 3 are held out for
-    checkpoint and threshold selection (validation); the 5 fold images are the test images;
-  * three models (seeds 1-3) are trained per fold with the same settings as for DRIVE and CHASE_DB1,
-    their four-view predictions are averaged, and the ensemble threshold is selected on the fold's
-    validation images;
-  * metrics are pooled over the FOV pixels of all 20 test predictions (each image tested exactly once).
-Ground truth: first observer (A. Hoover). FOV masks are generated from the image.
-Finished models are skipped on restart.
-"""
 from __future__ import annotations
 
 import argparse
@@ -24,11 +11,11 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgnet as D  # noqa: E402
+import dcgnet as D
 
 CFG = dict(steps=6000)
 SEEDS = (1, 2, 3)
-VAL_POS = (1, 7, 13)  # positions within the 15 training images of a fold that are held out for validation
+VAL_POS = (1, 7, 13)
 
 
 def logger(path):
@@ -49,7 +36,6 @@ def best_threshold(probs, cases, lo=0.30, hi=0.90):
 
 
 def pooled(cases, probs, thr):
-    """Pool counts and probabilities over all test images; thr maps image id -> threshold of its fold."""
     cn, ps, ys, rows = [], [], [], []
     for c in cases:
         p = probs[c.id].astype(np.float32); k = D.engine.counts(p, c, thr[c.id]); v = c.fov > 0

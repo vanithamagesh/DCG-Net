@@ -1,10 +1,3 @@
-"""Render a fixed set of synthetic labelled clips to disk (for a benchmark or to inspect the simulator).
-Training normally renders clips on the fly (dcgvideo.SyntheticVideoDataset); this script is for fixed sets.
-
-  python scripts/make_synth.py --source procedural --clips 200 --out data/synth_proc
-  python scripts/make_synth.py --source DRIVE --data data/sgl/dataset --clips 1000 --out data/synth_drive
-Each clip is saved as clip_XXXXX.npz with frames, masks, valid, A, delta, svp, hr, amp.
-"""
 import argparse
 import json
 import sys
@@ -13,7 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgvideo as V  # noqa: E402
+import dcgvideo as V
 
 
 def sources(a):
@@ -35,7 +28,7 @@ def main():
     src = sources(a); meta = []
     for i in range(a.clips):
         if (out / f"clip_{i:05d}.npz").exists():
-            continue                                             # resumable
+            continue
         rng = np.random.default_rng([a.seed, i])
         c = V.render_clip(src[i % len(src)], T=a.frames, out=a.size, rng=rng)
         np.savez_compressed(out / f"clip_{i:05d}.npz", frames=c["frames"], masks=c["masks"], valid=c["valid"], A=c["A"],

@@ -1,13 +1,3 @@
-"""Segment vessels in your own fundus images with released DCG-Net weights.
-
-    python scripts/predict.py --weights weights/dcgnet_drive_seed1.pt weights/dcgnet_drive_seed2.pt weights/dcgnet_drive_seed3.pt \
-                              --images my_images/ --out predictions/
-
-Writes <name>_prob.png (probability x 255) and <name>_mask.png (binary vessel map) for each image.
-With several weight files the probability maps are averaged and the mean of their thresholds is used,
-unless --threshold is given. Use --fov-mask to supply masks (same file name, in another folder);
-otherwise the FOV is estimated from the image.
-"""
 import argparse
 import sys
 from pathlib import Path
@@ -17,7 +7,7 @@ import torch
 from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgnet as D  # noqa: E402
+import dcgnet as D
 
 
 def main():

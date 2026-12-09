@@ -1,11 +1,3 @@
-"""Local refinement of a registration estimate: trimmed, weighted ICP on vessel centrelines.
-
-Used as a deterministic move after the particle-filter update: the weighted-mean particle is refined, and the
-whole particle cloud is shifted by the same parameter change (the spread, i.e. the registration uncertainty,
-is kept). Each iteration matches every frame centreline point to its nearest reference centreline point
-(from the distance transform's index map), drops matches farther than a shrinking trim radius, and solves the
-weighted similarity (Umeyama) in closed form.
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -14,7 +6,6 @@ from .. import geometry as G
 
 
 def umeyama_similarity(X, Y, w):
-    """Weighted least-squares similarity mapping X (K x 2) onto Y; returns 2 x 3."""
     w = w / w.sum(); mx = w @ X; my = w @ Y
     Xc, Yc = X - mx, Y - my
     S = (Yc * w[:, None]).T @ Xc
@@ -28,8 +19,6 @@ def umeyama_similarity(X, Y, w):
 
 
 def icp_refine(A, pts, w, near, D, tau=(8.0, 2.0), iters=8, min_points=10):
-    """A: 2 x 3 frame -> canvas; pts K x 2 (x, y); w K; near: (iy, ix) index maps of the nearest reference
-    centreline pixel; D the distance map (numpy). Returns the refined 2 x 3 (or A unchanged if it cannot run)."""
     H, W = D.shape; A = np.asarray(A, np.float64)
     taus = np.geomspace(tau[0], tau[1], iters)
     for tr in taus:

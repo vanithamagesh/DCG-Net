@@ -1,10 +1,9 @@
-"""Segmentation, temporal-stability and calibration metrics, and the hierarchical bootstrap."""
 from __future__ import annotations
 
 import numpy as np
 from skimage.morphology import skeletonize
 
-from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_error, risk_coverage  # noqa: F401
+from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_error, risk_coverage
 
 
 def dice(pred, gt, valid=None):
@@ -25,15 +24,13 @@ def cldice(pred, gt, valid=None):
 
 
 def flicker(probs, A, valid=None):
-    """Mean absolute change of vessel probability between consecutive frames after warping frame t-1 onto t.
-    probs: list of H x W maps; A: T x 2 x 3 frame -> reference transforms (from VideoSMC or the simulator)."""
     import torch
     from . import geometry as G
     vals = []
     for t in range(1, len(probs)):
         if not (np.isfinite(A[t]).all() and np.isfinite(A[t - 1]).all()):
             continue
-        M = G.compose(G.invert(A[t - 1]), A[t])                 # frame t -> frame t-1
+        M = G.compose(G.invert(A[t - 1]), A[t])
         x = torch.from_numpy(np.stack([probs[t - 1], np.ones_like(probs[t - 1])]))[None].float()
         y = G.warp_t(x, torch.tensor(M[None]), probs[t].shape)[0].numpy()
         m = y[1] > 0.999
@@ -45,8 +42,6 @@ def flicker(probs, A, valid=None):
 
 
 def hierarchical_bootstrap(values, groups, n_boot=2000, stat=np.mean, seed=0, alpha=0.05):
-    """Two-level bootstrap: resample groups (e.g. patients) with replacement, then items within each group.
-    values: 1-D array; groups: same-length labels. Returns (estimate, low, high)."""
     rng = np.random.default_rng(seed)
     values = np.asarray(values, np.float64); groups = np.asarray(groups)
     ug = np.unique(groups); idx = {g: np.nonzero(groups == g)[0] for g in ug}

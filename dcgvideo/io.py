@@ -1,17 +1,3 @@
-"""Video input and the clip manifest.
-
-RVD and other video datasets are described by a CSV manifest, one row per clip, so that the loader does not
-depend on how a dataset happens to be packaged. Columns (only `clip_id` and `video` are required):
-  clip_id     unique name
-  video       a video file (mp4/avi/mov) or a folder of frames (png/jpg/tif, sorted by name)
-  mask        vessel mask (image) of the annotated frame
-  ann_frame   index of the annotated frame in the clip (RVD annotates the sharpest frame)
-  svp         1 if spontaneous venous pulsation is present, 0 if absent
-  patient     patient id (for patient-level splits and the hierarchical bootstrap)
-  clinic      site id (for leave-one-clinic-out evaluation)
-  fps         frame rate (default 25)
-Write the manifest for RVD with scripts/make_manifest.py after downloading the data.
-"""
 from __future__ import annotations
 
 import csv
@@ -26,7 +12,6 @@ IMG_EXT = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
 
 
 def read_frames(path, max_frames=None, stride=1, max_side=None):
-    """RGB uint8 frames from a video file or a folder of images."""
     path = Path(path); frames = []
     if path.is_dir():
         files = sorted(p for p in path.iterdir() if p.suffix.lower() in IMG_EXT)[::stride]

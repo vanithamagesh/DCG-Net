@@ -1,14 +1,3 @@
-"""Monte Carlo synthesis of labelled handheld fundus video from still images.
-
-For a source image with a vessel mask, one clip is rendered as follows:
-  1. Choose the camera aim (the optic disc with probability p_disc, else a random FOV point) and a zoom, so that
-     the frame shows a small field like a smartphone fundus camera.
-  2. Sample a camera path (motion.sample_path) and an SVP trace (pulse.pulse_trace; present with probability p_svp).
-  3. For each frame: change the vein radius near the disc, warp image and mask with the frame transform, apply the
-     optics model (blur along the motion, vignetting, glare, noise, JPEG) and a circular aperture.
-Every frame keeps an exact mask and the transform A_t (source -> frame t), so frame-to-frame correspondences
-are known: frame s -> frame t is A_t . A_s^-1.
-"""
 from __future__ import annotations
 
 import cv2
@@ -24,7 +13,6 @@ from .pulse import Pulsator, pulse_trace, veins_from_width
 
 
 def source_from_case(case, disc=None):
-    """Turn a dcgnet.data.Case (image, target, fov) into a simulator source; the disc is located if not given."""
     from ..svp.disc import locate_disc
     mask = case.target > 0
     return {"image": case.image, "mask": mask, "vein": veins_from_width(mask), "fov": case.fov > 0,
@@ -33,8 +21,6 @@ def source_from_case(case, disc=None):
 
 def render_clip(src, T=16, out=384, rng=None, fps=25.0, zoom=(0.35, 0.75), p_disc=0.6, p_svp=0.5,
                 prior=MotionPrior(), optics=OpticsRanges(), svp=None, degrade=True):
-    """Returns dict(frames T x out x out x 3 uint8, masks T x out x out bool, valid (aperture & FOV) bool,
-    A T x 2 x 3 (source -> frame), delta T (vein radius change, px), svp bool, hr Hz, amp px, disc_frame0)."""
     rng = rng or np.random.default_rng()
     img, mask, fov = src["image"], src["mask"].astype(bool), src["fov"].astype(bool)
     H, W = mask.shape
@@ -76,11 +62,6 @@ def render_clip(src, T=16, out=384, rng=None, fps=25.0, zoom=(0.35, 0.75), p_dis
 
 
 class SyntheticVideoDataset(Dataset):
-    """Unlimited labelled clips: item i is rendered from source i % len(sources) with a generator seeded by
-    (seed, i), so the dataset is reproducible. Returns tensors
-      x  T x 5 x H x W   (DCG-Net input channels)     y, valid, skeleton  T x 1 x H x W
-      A  T x 2 x 3       (source -> frame)           svp, delta (T)"""
-
     def __init__(self, sources, n, T=8, out=384, seed=0, **render_kw):
         self.sources, self.n, self.T, self.out, self.seed, self.kw = sources, n, T, out, seed, render_kw
 
@@ -99,7 +80,6 @@ class SyntheticVideoDataset(Dataset):
 
 
 def pair_warp(A, s, t):
-    """Transform from frame s to frame t for a clip's A (T x 2 x 3, numpy or torch)."""
     if isinstance(A, torch.Tensor):
         A = A.detach().cpu().double().numpy()
     return G.compose(A[t], G.invert(A[s]))

@@ -1,13 +1,3 @@
-"""End-to-end demo that needs no downloaded data.
-
-A procedural fundus image is turned into a synthetic handheld clip (camera motion, saccades, blur, glare, venous
-pulsation); the clip is processed by VideoSMC and the result is compared with the simulator's ground truth.
-Per-frame probabilities come from a DCG-Net checkpoint (--weights, MC dropout) or, by default, from the
-corrupted-ground-truth oracle, which tests registration, fusion and the SVP analysis in isolation.
-
-  python scripts/demo_video.py --out demo_out
-  python scripts/demo_video.py --out demo_out --weights weights/dcgnet_drive_seed1.pt --p-drop 0.1
-"""
 import argparse
 import json
 import sys
@@ -16,11 +6,11 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgvideo as V  # noqa: E402
-from dcgvideo import geometry as G  # noqa: E402
-from dcgvideo.metrics import cldice, dice  # noqa: E402
-from dcgvideo.svp.classifier import analyse_draws  # noqa: E402
-from dcgvideo.svp.spectral import periodogram  # noqa: E402
+import dcgvideo as V
+from dcgvideo import geometry as G
+from dcgvideo.metrics import cldice, dice
+from dcgvideo.svp.classifier import analyse_draws
+from dcgvideo.svp.spectral import periodogram
 
 
 def main():

@@ -1,12 +1,3 @@
-"""Ablation of the Sequential Monte Carlo components on synthetic clips (no data needed).
-
-For each setting and each of --clips synthetic clips (procedural fundus, oracle probabilities), reports the
-median and 90th-percentile registration error, the fraction of frames registered within 2 px, and the average
-precision of the single reference frame vs the fused map. Settings: number of particles, annealing layers,
-rescue on/off, ICP refinement on/off, and a no-registration baseline.
-
-  python scripts/ablate.py --clips 10 --out runs_ablate
-"""
 import argparse
 import json
 import sys
@@ -15,9 +6,9 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgvideo as V  # noqa: E402
-from dcgvideo import geometry as G  # noqa: E402
-from dcgvideo.sim.motion import MotionPrior  # noqa: E402
+import dcgvideo as V
+from dcgvideo import geometry as G
+from dcgvideo.sim.motion import MotionPrior
 
 SETTINGS = {
     "full (N=256)": {},
