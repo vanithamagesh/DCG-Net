@@ -1,0 +1,1 @@
+"""Monte Carlo video synthesis."""

@@ -57,8 +57,9 @@ class SkipGate(nn.Module):
 class DCGNet(nn.Module):
     """Deep context-gated network (5.90 M parameters at width 32)."""
 
-    def __init__(self, width=32, in_channels=5):
+    def __init__(self, width=32, in_channels=5, p_drop=0.0):
         super().__init__()
+        self.p_drop = float(p_drop)
         c = [width, 2 * width, 4 * width, 8 * width, 8 * width]
         self.enc = nn.ModuleList([ResBlock(in_channels, c[0])] + [ResBlock(c[i - 1], c[i]) for i in range(1, 5)])
         self.ctx = Context(c[4])
@@ -66,6 +67,9 @@ class DCGNet(nn.Module):
         self.dec = nn.ModuleList([ResBlock(c[i + 1] + c[i], c[i]) for i in range(4)])
         self.head = nn.Conv2d(c[0], 1, 1)
         self.aux = nn.ModuleList([nn.Conv2d(c[i], 1, 1) for i in (1, 2, 3)])
+        # optional spatial dropout after the bottleneck and each decoder block (MC dropout); parameter-free,
+        # so checkpoints trained with or without it load into either variant
+        self.drop = nn.ModuleList([nn.Dropout2d(self.p_drop) if self.p_drop > 0 else nn.Identity() for _ in range(5)])
 
     def forward(self, x):
         H, W = x.shape[-2:]; ph, pw = (-H) % 16, (-W) % 16
@@ -73,10 +77,12 @@ class DCGNet(nn.Module):
         s = [self.enc[0](x)]
         for i in range(1, 5):
             s.append(self.enc[i](F.max_pool2d(s[-1], 2)))
-        d = self.ctx(s[4]); outs = {}
+        d = self.drop[4](self.ctx(s[4])); outs = {}
         for i in (3, 2, 1, 0):
             d = F.interpolate(d, size=s[i].shape[-2:], mode="bilinear", align_corners=False)
             d = self.dec[i](torch.cat([d, self.gates[i](d, s[i])], 1))
+            if i > 0:
+                d = self.drop[i](d)
             if i in (1, 2, 3) and self.training:
                 outs[f"aux{i}"] = F.interpolate(self.aux[i - 1](d), size=x.shape[-2:], mode="bilinear", align_corners=False)
         outs["logits"] = self.head(d)
@@ -87,8 +93,11 @@ def count_parameters(m):
     return sum(p.numel() for p in m.parameters() if p.requires_grad)
 
 
-def load_checkpoint(path, device="cpu"):
-    """Load a DCG-Net checkpoint; returns (model in eval mode, validation-selected threshold)."""
+def load_checkpoint(path, device="cpu", p_drop=None):
+    """Load a DCG-Net checkpoint; returns (model in eval mode, validation-selected threshold).
+    p_drop overrides the dropout rate stored in the checkpoint configuration (None keeps it)."""
     ck = torch.load(path, map_location="cpu", weights_only=False)
-    m = DCGNet(ck.get("cfg", {}).get("width", 32)); m.load_state_dict(ck["model"])
+    cfg = ck.get("cfg", {})
+    m = DCGNet(cfg.get("width", 32), p_drop=cfg.get("p_drop", 0.0) if p_drop is None else p_drop)
+    m.load_state_dict(ck["model"])
     return m.to(device).eval(), float(ck.get("threshold", 0.5))

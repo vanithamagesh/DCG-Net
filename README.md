@@ -114,3 +114,19 @@ Citation details will be added when the accompanying paper is published.
 ## Licence
 
 The code is released under the MIT Licence. The datasets are subject to the terms of their providers.
+
+## Video extension (dcgvideo)
+
+`dcgvideo/` adds Monte Carlo methods for handheld fundus video:
+- MC-dropout uncertainty for each frame;
+- a Monte Carlo simulator that turns still images into labelled video;
+- particle-filter registration and uncertainty-weighted fusion of frames;
+- detection of spontaneous venous pulsation, with uncertainty.
+
+The DCG-Net model above is unchanged. It only gains an optional `p_drop` argument, which is off by default.
+See [docs/VIDEO.md](docs/VIDEO.md).
+
+```bash
+python -m pytest -q tests
+python scripts/demo_video.py --out demo_out
+```

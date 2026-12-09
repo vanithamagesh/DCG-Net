@@ -16,7 +16,7 @@ from .data import Patches
 from .losses import dcgnet_loss
 from .model import DCGNet, count_parameters
 
-DEFAULT_CFG = dict(width=32, patch=384, batch=4, steps=6000, lr=1e-3, val_every=1000, workers=2, seed=1)
+DEFAULT_CFG = dict(width=32, patch=384, batch=4, steps=6000, lr=1e-3, val_every=1000, workers=2, seed=1, p_drop=0.0, init=None)
 
 
 # ---------------------------------------------------------------- inference
@@ -80,7 +80,10 @@ def train(cfg, train_cases, val_cases, out_dir, device, log=print):
     """Train one DCG-Net; the EMA weights with the best validation F1 are saved with their threshold."""
     cfg = dict(DEFAULT_CFG, **cfg); out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(cfg["seed"]); np.random.seed(cfg["seed"]); random.seed(cfg["seed"])
-    model = DCGNet(cfg["width"]).to(device); ema = copy.deepcopy(model).eval()
+    model = DCGNet(cfg["width"], p_drop=cfg["p_drop"])
+    if cfg["init"]:                                             # fine-tuning: start from an existing checkpoint
+        model.load_state_dict(torch.load(cfg["init"], map_location="cpu", weights_only=False)["model"])
+    model = model.to(device); ema = copy.deepcopy(model).eval()
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=1e-4)
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=cfg["steps"], pct_start=0.05, div_factor=10, final_div_factor=50)
     cuda = str(device).startswith("cuda")
