@@ -15,7 +15,7 @@ class Fusion:
     def add(self, prob, var, valid, A_frame_to_canvas, quality=1.0):
         k = len(A_frame_to_canvas)
         x = torch.from_numpy(np.stack([prob, var, valid.astype(np.float32)])).float()[None].to(self.device).expand(k, -1, -1, -1)
-        Ainv = G.invert_t(A_frame_to_canvas.double()).float()
+        Ainv = G.invert_t(A_frame_to_canvas.to(self.device).double()).float()
         y = G.warp_t(x.contiguous(), Ainv, self.hw)
         p = y[:, 0].double().clamp(0, 1); v = y[:, 1].double().clamp_min(0)
         inside = (y[:, 2] > 0.999).double()
