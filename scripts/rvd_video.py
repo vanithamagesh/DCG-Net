@@ -1,0 +1,137 @@
+import argparse
+import json
+import math
+import sys
+import time
+import warnings
+from pathlib import Path
+
+import numpy as np
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+import dcgnet as D
+import dcgvideo as V
+from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_error
+from dcgvideo.io import read_frames, read_mask, video_fps
+from dcgvideo.metrics import cldice, dice
+from dcgvideo.rvd import RVD
+from dcgvideo.svp.classifier import FEATURES, SVPClassifier, analyse_draws
+
+
+def clean(x):
+    if isinstance(x, dict):
+        return {k: clean(v) for k, v in x.items()}
+    if isinstance(x, (float, np.floating)):
+        return None if math.isnan(float(x)) else float(x)
+    return x
+
+
+def seg_metrics(p, y, v, thr):
+    from sklearn.metrics import average_precision_score, roc_auc_score
+    if v.sum() == 0 or y[v].all() or not y[v].any():
+        return {}
+    return {"dice": dice(p >= thr, y, v), "cldice": cldice(p >= thr, y, v), "ap": float(average_precision_score(y[v], p[v])),
+            "auc": float(roc_auc_score(y[v], p[v])), "ece": expected_calibration_error(p[v], y[v]), "brier": brier_score(p[v], y[v])}
+
+
+def run(a, rvd, device):
+    model, ck_thr = D.load_checkpoint(a.weights, device, p_drop=a.p_drop)
+    thr = a.threshold if a.threshold is not None else ck_thr
+    pred = V.make_dcgnet_predictor(model, T=a.mc, device=device, keep=a.mc)
+    out = Path(a.out); (out / "series").mkdir(parents=True, exist_ok=True)
+    done = {json.loads(l)["video"] for l in open(out / "results.jsonl")} if (out / "results.jsonl").exists() else set()
+    vids = [v for v in rvd.videos(a.split) if Path(rvd.video_path(v)).exists()][: a.limit]
+    print(f"{len(vids)} {a.split} videos available, {len(done)} already done", flush=True)
+    kf_by = {}
+    for k in rvd.keyframes(a.split):
+        kf_by.setdefault(k.video, []).append(k)
+    for v in vids:
+        if v in done:
+            continue
+        t0 = time.time(); kf = kf_by[v][0]; path = rvd.video_path(v); fps = video_fps(path)
+        frames = read_frames(path, max_frames=a.frames, stride=a.stride, max_side=a.max_side, start=kf.frame)
+        mask = read_mask(kf.mask, shape=frames[0].shape[:2])
+        cfg = V.SMCConfig(n_particles=a.particles, fps=fps / a.stride, device=device, seed=0)
+        res = V.VideoSMC(pred, cfg).run(frames, ref_idx=0)
+        fov = D.fov_from_image(frames[0]); fr = res["fused_ref"]; vv = fov & fr["covered"]
+        row = {"video": v, "svp": rvd.svp.get(v), "hospital": rvd.hospital.get(v), "device": rvd.device.get(v),
+               "keyframe": kf.frame, "frames": len(frames), "fps": fps, "stride": a.stride,
+               "fused_frames": int(res["fused"].sum()), "rescued_frames": int(res["rescued"].sum()),
+               "median_cost": float(np.nanmedian(res["cost"])) if np.isfinite(res["cost"]).any() else float("nan"),
+               "n_profiles": int(res["n_profiles"]), "threshold": thr}
+        row["single"] = seg_metrics(res["ref_prob"], mask, vv, thr)
+        row["fused"] = seg_metrics(fr["prob"], mask, vv, thr)
+        if row["fused"]:
+            y = mask[vv]; pf = fr["prob"][vv]; ps = res["ref_prob"][vv]
+            row["fused"]["err_auroc_temporal"] = error_detection_auroc(fr["temporal"][vv], pf, y, thr)
+            row["fused"]["err_auroc_epistemic"] = error_detection_auroc(fr["epistemic"][vv], pf, y, thr)
+            row["single"]["err_auroc_variance"] = error_detection_auroc(res["ref_var"][vv], ps, y, thr)
+        svp = analyse_draws(res["widths"], fps / a.stride, n_perm=a.perm, seed=0)
+        row["svp_features"] = dict(zip(FEATURES, map(float, svp["features"])))
+        row["svp_freq_hz"] = svp["freq"]; row["seconds"] = round(time.time() - t0, 1)
+        np.savez_compressed(out / "series" / f"{v}.npz", widths=res["widths"], widths_mean=res["widths_mean"],
+                            theta=res["theta"], cost=res["cost"], quality=res["quality"])
+        with open(out / "results.jsonl", "a") as f:
+            f.write(json.dumps(clean(row)) + "\n")
+        print(json.dumps(clean({k: row[k] for k in ("video", "svp", "frames", "fused_frames", "seconds")} |
+                               {"dice_single": row["single"].get("dice"), "dice_fused": row["fused"].get("dice"),
+                                "ap_single": row["single"].get("ap"), "ap_fused": row["fused"].get("ap")})), flush=True)
+
+
+def summarize(a):
+    from scipy.stats import wilcoxon
+    from sklearn.metrics import roc_auc_score
+    from sklearn.model_selection import StratifiedKFold
+    rows = [json.loads(l) for l in open(Path(a.out) / "results.jsonl")]
+    seg = [r for r in rows if r["single"] and r["fused"]]
+    S = {"videos": len(rows), "videos_with_segmentation": len(seg)}
+    for m in ("dice", "cldice", "ap", "auc", "ece", "brier"):
+        s = np.array([r["single"][m] for r in seg], float); f = np.array([r["fused"][m] for r in seg], float)
+        ok = np.isfinite(s) & np.isfinite(f)
+        p = float(wilcoxon(f[ok], s[ok]).pvalue) if ok.sum() > 5 and np.any(f[ok] != s[ok]) else None
+        S[m] = {"single": float(np.mean(s[ok])), "fused": float(np.mean(f[ok])), "fused_better_fraction": float(np.mean(f[ok] > s[ok])),
+                "wilcoxon_p": p}
+    for k in ("err_auroc_temporal", "err_auroc_epistemic"):
+        S[k] = float(np.nanmean([r["fused"].get(k) if r["fused"].get(k) is not None else np.nan for r in seg]))
+    S["err_auroc_variance_single"] = float(np.nanmean([r["single"].get("err_auroc_variance") if r["single"].get("err_auroc_variance") is not None else np.nan for r in seg]))
+    lab = [r for r in rows if r["svp"] is not None]
+    y = np.array([r["svp"] for r in lab]); X = np.array([[r["svp_features"].get(k) if r["svp_features"].get(k) is not None else np.nan for k in FEATURES] for r in lab], float)
+    unsup = {}
+    for j, k in enumerate(FEATURES):
+        x = X[:, j]; ok = np.isfinite(x)
+        if ok.sum() > 5 and len(set(y[ok])) == 2:
+            unsup[k] = float(roc_auc_score(y[ok], x[ok]))
+    S["svp"] = {"videos": int(len(y)), "present": int(y.sum()), "unsupervised_feature_auroc": unsup}
+    if len(set(y)) == 2 and min(np.bincount(y)) >= 2:
+        k = max(2, min(5, int(np.bincount(y).min()))); oof = np.zeros(len(y))
+        for tr, te in StratifiedKFold(k, shuffle=True, random_state=0).split(X, y):
+            oof[te] = SVPClassifier().fit(X[tr], y[tr]).predict_proba(X[te])
+        rng = np.random.default_rng(0); boots = []
+        for _ in range(2000):
+            s = rng.integers(len(y), size=len(y))
+            if len(set(y[s])) == 2:
+                boots.append(roc_auc_score(y[s], oof[s]))
+        S["svp"].update(cv_auroc=float(roc_auc_score(y, oof)), cv_auroc_95ci=[float(np.quantile(boots, 0.025)), float(np.quantile(boots, 0.975))],
+                        cv_accuracy=float(np.mean((oof >= 0.5) == y)), cv_brier=brier_score(oof, y), folds=k)
+    S["registration"] = {"fused_frame_fraction": float(np.mean([r["fused_frames"] / r["frames"] for r in rows])),
+                         "median_cost": float(np.nanmedian([r["median_cost"] if r["median_cost"] is not None else np.nan for r in rows])),
+                         "seconds_per_video": float(np.mean([r["seconds"] for r in rows]))}
+    Path(a.out, "summary.json").write_text(json.dumps(S, indent=2)); print(json.dumps(S, indent=2))
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Sequential Monte Carlo video pipeline on RVD videos: fused vs single-frame segmentation on the annotated keyframe, and SVP detection.")
+    ap.add_argument("cmd", choices=["run", "summarize"]); ap.add_argument("--root", default="data/rvd"); ap.add_argument("--out", required=True)
+    ap.add_argument("--weights"); ap.add_argument("--threshold", type=float); ap.add_argument("--p-drop", type=float, default=0.1)
+    ap.add_argument("--split", default="testing"); ap.add_argument("--frames", type=int, default=64); ap.add_argument("--stride", type=int, default=3)
+    ap.add_argument("--max-side", type=int, default=384); ap.add_argument("--mc", type=int, default=3); ap.add_argument("--particles", type=int, default=256)
+    ap.add_argument("--perm", type=int, default=100); ap.add_argument("--limit", type=int); ap.add_argument("--threads", type=int, default=4)
+    a = ap.parse_args(); torch.set_num_threads(a.threads); warnings.filterwarnings("ignore", category=RuntimeWarning)
+    if a.cmd == "run":
+        run(a, RVD(a.root), "cuda" if torch.cuda.is_available() else "cpu")
+    summarize(a)
+
+
+if __name__ == "__main__":
+    main()

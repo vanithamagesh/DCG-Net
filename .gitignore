@@ -4,3 +4,4 @@ data/
 runs*/
 demo_out/
 .pytest_cache/
+weights/*.pt
