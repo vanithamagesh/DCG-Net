@@ -11,7 +11,27 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import dcgnet as D
 from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_error, mc_dropout_predict
 from dcgvideo.metrics import cldice
+from dcgvideo.io import read_mask
 from dcgvideo.rvd import RVD
+
+
+def rvd_protocol(cases, probs, rvd, thr):
+    import cv2
+    from PIL import Image
+    kfs = {f"{k.video}_{k.frame}": k for k in rvd.keyframes("testing") + rvd.keyframes("validation") + rvd.keyframes("training")}
+    tp = fp = fn = tn = 0
+    for c in cases:
+        k = kfs[c.id]; y = read_mask(k.mask); H, W = y.shape
+        im = np.asarray(Image.open(k.image).convert("RGB")); fov = D.fov_from_image(im)
+        p = cv2.resize(probs[c.id].astype(np.float32), (W, H), interpolation=cv2.INTER_LINEAR)
+        b = (p >= thr) & fov
+        tp += int((b & y).sum()); fp += int((b & ~y).sum()); fn += int((~b & y).sum()); tn += int((~b & ~y).sum())
+    iou_v, iou_b = tp / (tp + fp + fn), tn / (tn + fn + fp)
+    rec_v, rec_b = tp / (tp + fn), tn / (tn + fp)
+    pre_v, pre_b = tp / (tp + fp), tn / (tn + fn)
+    f_v, f_b = 2 * pre_v * rec_v / (pre_v + rec_v), 2 * pre_b * rec_b / (pre_b + rec_b)
+    return {"mIoU": 100 * (iou_v + iou_b) / 2, "mAcc": 100 * (rec_v + rec_b) / 2, "mFscore": 100 * (f_v + f_b) / 2,
+            "vessel_IoU": 100 * iou_v, "vessel_F1": 100 * f_v, "vessel_recall": 100 * rec_v, "vessel_precision": 100 * pre_v}
 
 
 def load_cases(rvd, split, max_side, limit=None):
@@ -76,6 +96,7 @@ def evaluate(a, rvd, device):
             MI = np.concatenate([pt[c.id][1][fov(c)] for c in te]); VAR = np.concatenate([pt[c.id][2][fov(c)] for c in te])
             r["error_auroc_mutual_information"] = error_detection_auroc(MI, P, Y, thr)
             r["error_auroc_variance"] = error_detection_auroc(VAR, P, Y, thr)
+        r["rvd_protocol_full_resolution"] = rvd_protocol(te, probs, rvd, thr)
         by_h = {}
         for c in te:
             by_h.setdefault(rvd.hospital.get(c.id.split("_")[0], "?"), []).append(c)
