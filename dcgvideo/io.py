@@ -11,25 +11,42 @@ from PIL import Image
 IMG_EXT = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
 
 
-def read_frames(path, max_frames=None, stride=1, max_side=None):
+def read_frames(path, max_frames=None, stride=1, max_side=None, start=0, stop=None):
     path = Path(path); frames = []
+    take = lambda f: frames.append(_resize(f, max_side) if max_side else f)
     if path.is_dir():
-        files = sorted(p for p in path.iterdir() if p.suffix.lower() in IMG_EXT)[::stride]
+        files = sorted(p for p in path.iterdir() if p.suffix.lower() in IMG_EXT)[start:stop:stride]
         for p in files[:max_frames]:
-            frames.append(np.asarray(Image.open(p).convert("RGB")))
+            take(np.asarray(Image.open(p).convert("RGB")))
     else:
-        cap = cv2.VideoCapture(str(path)); i = 0
-        while True:
+        cap = cv2.VideoCapture(str(path))
+        if start:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, start)
+        i = start
+        while stop is None or i < stop:
             ok, f = cap.read()
             if not ok or (max_frames and len(frames) >= max_frames):
                 break
-            if i % stride == 0:
-                frames.append(cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
+            if (i - start) % stride == 0:
+                take(cv2.cvtColor(f, cv2.COLOR_BGR2RGB))
             i += 1
         cap.release()
-    if max_side:
-        frames = [_resize(f, max_side) for f in frames]
     return frames
+
+
+def read_mask(path, max_side=None, shape=None):
+    m = np.asarray(Image.open(path).convert("L"))
+    m = (m > (m.max() / 2 if m.max() > 0 else 0)).astype(np.uint8) * 255
+    if shape is not None and m.shape != tuple(shape):
+        m = cv2.resize(m, (shape[1], shape[0]), interpolation=cv2.INTER_AREA)
+    elif max_side:
+        m = _resize(m, max_side)
+    return m > 127
+
+
+def video_length(path):
+    cap = cv2.VideoCapture(str(path)); n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)); cap.release()
+    return n
 
 
 def _resize(f, max_side):
@@ -56,14 +73,9 @@ class ClipRecord:
     clinic: str | None = None
     fps: float = 25.0
 
-    def load(self, max_frames=None, max_side=None):
-        frames = read_frames(self.video, max_frames, max_side=max_side)
-        mask = None
-        if self.mask:
-            m = np.asarray(Image.open(self.mask).convert("L")) > 127
-            if max_side:
-                m = _resize(m.astype(np.uint8) * 255, max_side) > 127
-            mask = m
+    def load(self, max_frames=None, max_side=None, start=0, stop=None, stride=1):
+        frames = read_frames(self.video, max_frames, stride, max_side, start, stop)
+        mask = read_mask(self.mask, shape=frames[0].shape[:2]) if self.mask and frames else None
         return frames, mask
 
 
