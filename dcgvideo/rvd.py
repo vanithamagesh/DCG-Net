@@ -7,7 +7,11 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from dcgnet.data import Case, fov_from_image
+import random
+
+from torch.utils.data import Dataset
+
+from dcgnet.data import Case, Patches, fov_from_image
 
 from .io import _resize, read_mask
 
@@ -67,3 +71,21 @@ class RVD:
             for k in ("target", "fov", "thin", "thick", "center", "skeleton"):
                 setattr(c, k, getattr(c, k).astype(np.uint8))
         return c
+
+
+class LazyPatches(Dataset):
+    def __init__(self, rvd, keyframes, n, patch, seed, max_side):
+        self.rvd, self.keyframes, self.n, self.patch, self.seed, self.max_side = rvd, keyframes, n, patch, seed, max_side
+
+    def __len__(self):
+        return self.n
+
+    def __getitem__(self, i):
+        rng = random.Random(self.seed * 1_000_003 + i)
+        for _ in range(8):
+            c = self.rvd.case(self.keyframes[rng.randrange(len(self.keyframes))], self.max_side, compact=False)
+            if c.target.sum() > 0 and min(c.target.shape) >= self.patch:
+                break
+        if not (c.thin > 0).any():
+            c.thin = c.target.copy()
+        return Patches([c], 1, self.patch, rng.randrange(1 << 30))[0]

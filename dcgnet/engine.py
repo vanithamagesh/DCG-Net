@@ -69,7 +69,7 @@ def best_threshold(probs, cases, lo=0.30, hi=0.70):
     return max((float(2 * ((p >= t) & y).sum() / ((p >= t).sum() + y.sum() + 1e-12)), round(float(t), 2)) for t in np.arange(lo, hi + 1e-3, 0.02))
 
 
-def train(cfg, train_cases, val_cases, out_dir, device, log=print):
+def train(cfg, train_cases, val_cases, out_dir, device, log=print, dataset=None):
     cfg = dict(DEFAULT_CFG, **cfg); out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(cfg["seed"]); np.random.seed(cfg["seed"]); random.seed(cfg["seed"])
     model = DCGNet(cfg["width"], p_drop=cfg["p_drop"])
@@ -79,7 +79,8 @@ def train(cfg, train_cases, val_cases, out_dir, device, log=print):
     opt = torch.optim.AdamW(model.parameters(), lr=cfg["lr"], weight_decay=1e-4)
     sch = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=cfg["lr"], total_steps=cfg["steps"], pct_start=0.05, div_factor=10, final_div_factor=50)
     cuda = str(device).startswith("cuda")
-    dl = DataLoader(Patches(train_cases, cfg["steps"] * cfg["batch"], cfg["patch"], cfg["seed"]), batch_size=cfg["batch"],
+    data = dataset if dataset is not None else Patches(train_cases, cfg["steps"] * cfg["batch"], cfg["patch"], cfg["seed"])
+    dl = DataLoader(data, batch_size=cfg["batch"],
                     num_workers=cfg["workers"], pin_memory=cuda, persistent_workers=cfg["workers"] > 0, drop_last=True)
     scaler = torch.amp.GradScaler("cuda", enabled=cuda)
     hist = {"loss": [], "parameters": count_parameters(model), "config": cfg}; best = {"f1": -1.0}; bad = 0; t0 = time.time()
