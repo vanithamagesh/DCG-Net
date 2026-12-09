@@ -12,7 +12,7 @@ import dcgnet as D
 from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_error, mc_dropout_predict
 from dcgvideo.metrics import cldice
 from dcgvideo.io import read_mask
-from dcgvideo.rvd import RVD
+from dcgvideo.rvd import RVD, LazyPatches
 
 
 def rvd_protocol(cases, probs, rvd, thr):
@@ -42,10 +42,15 @@ def load_cases(rvd, split, max_side, limit=None):
 
 
 def finetune(a, rvd, device):
-    tr = load_cases(rvd, "training", a.max_side, a.limit); va = load_cases(rvd, "validation", a.max_side, a.limit)
+    va = load_cases(rvd, "validation", a.max_side, a.limit)
     cfg = dict(steps=a.steps, p_drop=a.p_drop, init=a.init, seed=a.seed, workers=a.workers, batch=a.batch,
                patch=a.patch, val_every=a.val_every, lr=a.lr)
-    D.train(cfg, tr, va, a.out, device)
+    if a.lazy:
+        kfs = rvd.keyframes("training")[: a.limit]
+        data = LazyPatches(rvd, kfs, a.steps * a.batch, a.patch, a.seed, a.max_side)
+        D.train(cfg, None, va, a.out, device, dataset=data)
+    else:
+        D.train(cfg, load_cases(rvd, "training", a.max_side, a.limit), va, a.out, device)
 
 
 def predict_all(model, cases, device, mode, mc):
@@ -55,7 +60,7 @@ def predict_all(model, cases, device, mode, mc):
             r = mc_dropout_predict(model, c, T=mc, batch=min(mc, 4), device=device, seed=0)
             out[c.id] = (r["mean"], r["mi"], r["var"])
         else:
-            out[c.id] = (D.predict(model, c, device, tta=True), None, None)
+            out[c.id] = (D.predict(model, c, device, tta=(mode == "tta")), None, None)
     return out
 
 
@@ -116,8 +121,8 @@ def main():
     ap.add_argument("--batch", type=int, default=4); ap.add_argument("--val-every", type=int, default=250)
     ap.add_argument("--workers", type=int, default=2); ap.add_argument("--seed", type=int, default=1)
     ap.add_argument("--weights", nargs="*"); ap.add_argument("--split", default="testing")
-    ap.add_argument("--mode", default="tta", choices=["tta", "mc"]); ap.add_argument("--mc", type=int, default=8)
-    ap.add_argument("--limit", type=int); ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--mode", default="tta", choices=["tta", "plain", "mc"]); ap.add_argument("--mc", type=int, default=8)
+    ap.add_argument("--limit", type=int); ap.add_argument("--lazy", action="store_true"); ap.add_argument("--threads", type=int, default=4)
     a = ap.parse_args(); torch.set_num_threads(a.threads)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     rvd = RVD(a.root)
