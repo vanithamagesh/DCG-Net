@@ -45,14 +45,16 @@ def run(a, rvd, device):
     def pred(frame):
         r = base_pred(frame); cache[id(frame)] = (r["mean"], r["var"]); return r
     out = Path(a.out); (out / "series").mkdir(parents=True, exist_ok=True)
-    done = {json.loads(l)["video"] for l in open(out / "results.jsonl")} if (out / "results.jsonl").exists() else set()
+    finished = lambda: {json.loads(l)["video"] for l in open(out / "results.jsonl")} if (out / "results.jsonl").exists() else set()
     vids = [v for v in rvd.videos(a.split) if Path(rvd.video_path(v)).exists()][: a.limit]
-    print(f"{len(vids)} {a.split} videos available, {len(done)} already done", flush=True)
+    if a.reverse:
+        vids = vids[::-1]
+    print(f"{len(vids)} {a.split} videos available, {len(finished())} already done", flush=True)
     kf_by = {}
     for k in rvd.keyframes(a.split):
         kf_by.setdefault(k.video, []).append(k)
     for v in vids:
-        if v in done:
+        if v in finished():
             continue
         t0 = time.time(); kf = kf_by[v][0]; path = rvd.video_path(v); fps = video_fps(path)
         frames = read_frames(path, max_frames=a.frames, stride=a.stride, max_side=a.max_side, start=kf.frame)
@@ -96,7 +98,7 @@ def summarize(a):
     from scipy.stats import wilcoxon
     from sklearn.metrics import roc_auc_score
     from sklearn.model_selection import StratifiedKFold
-    rows = [json.loads(l) for l in open(Path(a.out) / "results.jsonl")]
+    rows = list({r["video"]: r for r in (json.loads(l) for l in open(Path(a.out) / "results.jsonl"))}.values())
     seg = [r for r in rows if r["single"] and r["fused"] and r.get("stabilized")]
     S = {"videos": len(rows), "videos_with_segmentation": len(seg)}
     for m in ("dice", "cldice", "ap", "auc", "ece", "brier"):
@@ -115,9 +117,14 @@ def summarize(a):
     y = np.array([r["svp"] for r in lab]); X = np.array([[r["svp_features"].get(k) if r["svp_features"].get(k) is not None else np.nan for k in FEATURES] for r in lab], float)
     unsup = {}
     for j, k in enumerate(FEATURES):
-        x = X[:, j]; ok = np.isfinite(x)
-        if ok.sum() > 5 and len(set(y[ok])) == 2:
-            unsup[k] = float(roc_auc_score(y[ok], x[ok]))
+        x = np.nan_to_num(X[:, j], nan=np.nanmin(X[:, j]) if np.isfinite(X[:, j]).any() else 0.0)
+        if len(set(y)) == 2:
+            rng = np.random.default_rng(0); boots = []
+            for _ in range(2000):
+                s = rng.integers(len(y), size=len(y))
+                if len(set(y[s])) == 2:
+                    boots.append(roc_auc_score(y[s], x[s]))
+            unsup[k] = {"auroc": float(roc_auc_score(y, x)), "ci95": [float(np.quantile(boots, 0.025)), float(np.quantile(boots, 0.975))]}
     S["svp"] = {"videos": int(len(y)), "present": int(y.sum()), "unsupervised_feature_auroc": unsup}
     if len(set(y)) == 2 and min(np.bincount(y)) >= 2:
         k = max(2, min(5, int(np.bincount(y).min()))); oof = np.zeros(len(y))
@@ -130,6 +137,23 @@ def summarize(a):
                 boots.append(roc_auc_score(y[s], oof[s]))
         S["svp"].update(cv_auroc=float(roc_auc_score(y, oof)), cv_auroc_95ci=[float(np.quantile(boots, 0.025)), float(np.quantile(boots, 0.975))],
                         cv_accuracy=float(np.mean((oof >= 0.5) == y)), cv_brier=brier_score(oof, y), folds=k)
+    if a.fit_on and (Path(a.fit_on) / "results.jsonl").exists() and len(set(y)) == 2:
+        tr = [r for r in {r["video"]: r for r in (json.loads(l) for l in open(Path(a.fit_on) / "results.jsonl"))}.values() if r["svp"] is not None]
+        ytr = np.array([r["svp"] for r in tr])
+        Xtr = np.array([[r["svp_features"].get(k) if r["svp_features"].get(k) is not None else np.nan for k in FEATURES] for r in tr], float)
+        if len(set(ytr)) == 2:
+            pte = SVPClassifier().fit(Xtr, ytr).predict_proba(X)
+            rng = np.random.default_rng(0); boots = []
+            for _ in range(2000):
+                s = rng.integers(len(y), size=len(y))
+                if len(set(y[s])) == 2:
+                    boots.append(roc_auc_score(y[s], pte[s]))
+            pred = pte >= 0.5
+            S["svp"]["fitted_on_other_split"] = {"fit_videos": int(len(ytr)), "auroc": float(roc_auc_score(y, pte)),
+                                                 "auroc_95ci": [float(np.quantile(boots, 0.025)), float(np.quantile(boots, 0.975))],
+                                                 "accuracy": float(np.mean(pred == y)), "recall": float(np.mean(pred[y == 1])),
+                                                 "specificity": float(np.mean(~pred[y == 0])), "brier": brier_score(pte, y),
+                                                 "ece": expected_calibration_error(pte, y, n_bins=10)}
     S["registration"] = {"fused_frame_fraction": float(np.mean([r["fused_frames"] / r["frames"] for r in rows])),
                          "median_cost": float(np.nanmedian([r["median_cost"] if r["median_cost"] is not None else np.nan for r in rows])),
                          "seconds_per_video": float(np.mean([r["seconds"] for r in rows]))}
@@ -142,7 +166,7 @@ def main():
     ap.add_argument("--weights"); ap.add_argument("--threshold", type=float); ap.add_argument("--p-drop", type=float, default=0.1)
     ap.add_argument("--split", default="testing"); ap.add_argument("--frames", type=int, default=64); ap.add_argument("--stride", type=int, default=3)
     ap.add_argument("--max-side", type=int, default=384); ap.add_argument("--mc", type=int, default=3); ap.add_argument("--particles", type=int, default=256)
-    ap.add_argument("--perm", type=int, default=100); ap.add_argument("--limit", type=int); ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--perm", type=int, default=100); ap.add_argument("--limit", type=int); ap.add_argument("--reverse", action="store_true"); ap.add_argument("--fit-on"); ap.add_argument("--threads", type=int, default=4)
     a = ap.parse_args(); torch.set_num_threads(a.threads); warnings.filterwarnings("ignore", category=RuntimeWarning)
     if a.cmd == "run":
         run(a, RVD(a.root), "cuda" if torch.cuda.is_available() else "cpu")

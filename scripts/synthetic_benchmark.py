@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import dcgvideo as V
 from dcgvideo import geometry as G
 from dcgvideo.metrics import dice
+from dcgvideo.stabilize import ecc_stabilize, fuse_with_transforms
 from dcgvideo.svp.classifier import FEATURES, SVPClassifier, analyse_draws
 from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_error
 
@@ -25,21 +26,30 @@ def run_clip(i, a, predictor_factory):
     src = V.procedural_fundus(512, seed=1000 * a.seed + i)
     clip = V.render_clip(src, T=a.frames, out=a.size, rng=rng, svp=(i % 2 == 0), p_disc=1.0)
     frames = list(clip["frames"])
-    pred = predictor_factory(clip, frames, i)
+    base_pred = predictor_factory(clip, frames, i); cache = {}
+
+    def pred(frame):
+        r = base_pred(frame); cache[id(frame)] = (r["mean"], r["var"]); return r
     t0 = time.time()
-    res = V.VideoSMC(pred, V.SMCConfig(n_particles=a.particles, seed=i, device=a.device)).run(
-        frames, ref_idx=0, valid=list(clip["valid"]), disc=clip["disc_frame0"])
+    cfg = V.SMCConfig(n_particles=a.particles, seed=i, device=a.device)
+    res = V.VideoSMC(pred, cfg).run(frames, ref_idx=0, valid=list(clip["valid"]), disc=clip["disc_frame0"])
     sec = time.time() - t0
+    A_ecc, _ = ecc_stabilize(frames, 0, list(clip["valid"]))
+    stab = fuse_with_transforms([cache[id(f)][0] for f in frames], [cache[id(f)][1] for f in frames], list(clip["valid"]),
+                                A_ecc, res["quality"], 0, cfg.anchor_weight, cfg.pooling)
     hw = (a.size, a.size); I = np.array([[1.0, 0, 0], [0, 1, 0]])
     gt = [G.compose(clip["A"][0], G.invert(clip["A"][t])) for t in range(a.frames)]
     err = np.array([G.corner_error(res["A"][t], gt[t], hw) for t in range(1, a.frames)])
     base = np.array([G.corner_error(I, gt[t], hw) for t in range(1, a.frames)])
-    y, v = clip["masks"][0], clip["valid"][0] & res["fused_ref"]["covered"]
+    ecc = np.array([G.corner_error(A_ecc[t], gt[t], hw) for t in range(1, a.frames)])
+    y, v = clip["masks"][0], clip["valid"][0] & res["fused_ref"]["covered"] & stab["covered"]
     p1, pf = res["ref_prob"], res["fused_ref"]["prob"]
     svp = analyse_draws(res["widths"], 25.0, n_perm=a.perm, seed=i)
     row = {"clip": i, "svp": int(clip["svp"]), "true_hr": clip["hr"], "est_hr": svp["freq"], "seconds": round(sec, 1),
            "reg_median": float(np.median(err)), "reg_p90": float(np.percentile(err, 90)), "within_2px": float((err <= 2).mean()),
-           "noreg_median": float(np.median(base)), "rescued": int(res["rescued"].sum()), "fused_frames": int(res["fused"].sum()),
+           "noreg_median": float(np.median(base)), "ecc_median": float(np.median(ecc)), "ecc_p90": float(np.percentile(ecc, 90)),
+           "ecc_within_2px": float((ecc <= 2).mean()), "ap_stab": float(average_precision_score(y[v], stab["prob"][v])),
+           "dice_stab": best_dice(stab["prob"], y, v), "rescued": int(res["rescued"].sum()), "fused_frames": int(res["fused"].sum()),
            "ap_single": float(average_precision_score(y[v], p1[v])), "ap_fused": float(average_precision_score(y[v], pf[v])),
            "dice_single": best_dice(p1, y, v), "dice_fused": best_dice(pf, y, v),
            "auroc_err_temporal": error_detection_auroc(res["fused_ref"]["temporal"][v], pf[v], y[v]),
@@ -122,8 +132,13 @@ def main():
         "predictor": predictor, "clips": a.clips, "frames_per_clip": a.frames, "frame_size": a.size, "particles": a.particles,
         "registration": {"median_err_px": float(np.median(col("reg_median"))), "p90_err_px": float(np.median(col("reg_p90"))),
                          "frames_within_2px": float(np.mean(col("within_2px"))), "no_registration_median_px": float(np.median(col("noreg_median"))),
-                         "clips_with_median_err_le_2px": float(np.mean(col("reg_median") <= 2))},
+                         "clips_with_median_err_le_2px": float(np.mean(col("reg_median") <= 2)),
+                         "ecc_median_err_px": float(np.median(col("ecc_median"))), "ecc_p90_err_px": float(np.median(col("ecc_p90"))),
+                         "ecc_frames_within_2px": float(np.mean(col("ecc_within_2px"))),
+                         "ecc_clips_with_median_err_le_2px": float(np.mean(col("ecc_median") <= 2))},
         "segmentation": {"ap_single": float(np.mean(col("ap_single"))), "ap_fused": float(np.mean(col("ap_fused"))),
+                         "ap_stab": float(np.mean(col("ap_stab"))), "best_dice_stab": float(np.mean(col("dice_stab"))),
+                         "fused_better_than_stab_fraction": float(np.mean(col("ap_fused") > col("ap_stab"))),
                          "fused_better_ap_fraction": float(np.mean(col("ap_fused") > col("ap_single"))),
                          "best_dice_single": float(np.mean(col("dice_single"))), "best_dice_fused": float(np.mean(col("dice_fused")))},
         "uncertainty": {"error_detection_auroc_temporal": float(np.nanmean(col("auroc_err_temporal"))),
@@ -143,20 +158,19 @@ def main():
 Predictor: {predictor}. {a.clips} clips x {a.frames} frames ({a.size} x {a.size}), {a.particles} particles; half of the clips have venous pulsation.
 These are simulated clips (procedural fundus images), not real video.
 
-| Registration | value |
-|---|---|
-| median corner error, SMC (px) | {R['median_err_px']:.2f} |
-| median corner error, no registration (px) | {R['no_registration_median_px']:.2f} |
-| 90th percentile error, SMC (px, median over clips) | {R['p90_err_px']:.2f} |
-| frames registered within 2 px | {100 * R['frames_within_2px']:.1f}% |
-| clips with median error <= 2 px | {100 * R['clips_with_median_err_le_2px']:.1f}% |
+| Registration | no registration | ECC stabilisation | SMC (ours) |
+|---|---|---|---|
+| median corner error (px) | {R['no_registration_median_px']:.2f} | {R['ecc_median_err_px']:.2f} | {R['median_err_px']:.2f} |
+| 90th percentile error (px, median over clips) | | {R['ecc_p90_err_px']:.2f} | {R['p90_err_px']:.2f} |
+| frames registered within 2 px | | {100 * R['ecc_frames_within_2px']:.1f}% | {100 * R['frames_within_2px']:.1f}% |
+| clips with median error <= 2 px | | {100 * R['ecc_clips_with_median_err_le_2px']:.1f}% | {100 * R['clips_with_median_err_le_2px']:.1f}% |
 
-| Segmentation (reference frame) | single frame | fused (SMC) |
-|---|---|---|
-| average precision | {S['ap_single']:.4f} | {S['ap_fused']:.4f} |
-| Dice at best threshold | {S['best_dice_single']:.4f} | {S['best_dice_fused']:.4f} |
+| Segmentation (reference frame) | single frame | stabilise, then fuse | fused (SMC) |
+|---|---|---|---|
+| average precision | {S['ap_single']:.4f} | {S['ap_stab']:.4f} | {S['ap_fused']:.4f} |
+| Dice at best threshold | {S['best_dice_single']:.4f} | {S['best_dice_stab']:.4f} | {S['best_dice_fused']:.4f} |
 
-Fused AP higher than single-frame AP in {100 * S['fused_better_ap_fraction']:.0f}% of clips.
+Fused AP higher than single-frame AP in {100 * S['fused_better_ap_fraction']:.0f}% of clips, and higher than stabilise-then-fuse in {100 * S['fused_better_than_stab_fraction']:.0f}%.
 Error-detection AUROC of the uncertainty maps: temporal {U['error_detection_auroc_temporal']:.3f}, epistemic {U['error_detection_auroc_epistemic']:.3f}.
 
 | SVP detection (stratified k-fold CV, k <= 5) | value |
