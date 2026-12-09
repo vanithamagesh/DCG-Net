@@ -27,9 +27,18 @@ Files: `keyframes_zeroshot_tta.json`, `keyframes_finetuned_tta.json`, `keyframes
 
 Fusion does not improve keyframe accuracy. It improves calibration (lower error in 91% of videos).
 
-## Label transfer (registration check on real video)
+## Label transfer (registration check on real video, `video_transfer/summary.json`)
 
-Keyframe vessels predicted from the other frames only. Average precision: no registration 0.248, ECC 0.362, particle filter 0.617, keyframe itself 0.660 (58 test videos). Validation, 32 videos: 0.246, 0.445, 0.649, 0.706.
+Keyframe vessels predicted from the other frames only. Mean over all 118 test videos.
+
+| Measure | No registration | ECC stabilisation | Particle filter | Keyframe itself |
+|---|---|---|---|---|
+| Dice | 0.220 | 0.399 | 0.592 | 0.618 |
+| clDice | 0.188 | 0.372 | 0.613 | 0.656 |
+| Average precision | 0.229 | 0.411 | 0.633 | 0.665 |
+| AUC | 0.827 | 0.898 | 0.949 | 0.954 |
+
+The particle filter is better than ECC in 116 of 118 videos on average precision. Validation, 32 videos, average precision: 0.246, 0.445, 0.649, 0.706.
 
 ## SVP recognition, 118 test videos (`svp_profiles_final_all118.json`)
 
