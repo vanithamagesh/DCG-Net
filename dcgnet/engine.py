@@ -111,7 +111,9 @@ def train(cfg, train_cases, val_cases, out_dir, device, log=print, dataset=None)
             probs = {c.id: predict(ema, c, device, tta=False) for c in val_cases}
             f1, t = best_threshold(probs, val_cases); log(f"validation step {step}: F1 {100 * f1:.2f} at threshold {t:.2f}")
             hist.setdefault("validation", []).append({"step": step, "f1": f1, "threshold": t})
-            if f1 > best["f1"]: best = {"f1": f1, "threshold": t, "step": step, "state": copy.deepcopy(ema.state_dict())}
+            if f1 > best["f1"]:
+                best = {"f1": f1, "threshold": t, "step": step, "state": copy.deepcopy(ema.state_dict())}
+                torch.save({"model": best["state"], "cfg": cfg, "threshold": t, "step": step}, out_dir / "model.pt")
     ema.load_state_dict(best.pop("state")); hist["selected"] = best
     log(f"selected step {best['step']} (validation F1 {100 * best['f1']:.2f}, threshold {best['threshold']:.2f})")
     torch.save({"model": ema.state_dict(), "cfg": cfg, "threshold": best["threshold"]}, out_dir / "model.pt")

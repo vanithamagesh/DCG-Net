@@ -132,3 +132,11 @@ bash scripts/run_synthetic.sh
 
 This runs the tests, the demo, the synthetic benchmark and the ablation, and writes the results to `results/`.
 The included results are from simulated clips only; the method has not yet been run on real video.
+
+### RVD on a GPU
+
+`notebooks/PulseVessel_RVD_Colab.ipynb` runs the full RVD study on a Colab GPU: high-resolution training with several seeds, keyframe evaluation with the official RVD metrics, and the video pipeline with SVP detection. On any other GPU machine:
+
+```bash
+bash scripts/run_rvd_gpu.sh
+```

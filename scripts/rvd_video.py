@@ -59,7 +59,7 @@ def run(a, rvd, device):
         t0 = time.time(); kf = kf_by[v][0]; path = rvd.video_path(v); fps = video_fps(path)
         frames = read_frames(path, max_frames=a.frames, stride=a.stride, max_side=a.max_side, start=kf.frame)
         mask = read_mask(kf.mask, shape=frames[0].shape[:2])
-        cfg = V.SMCConfig(n_particles=a.particles, fps=fps / a.stride, device=device, seed=0)
+        cfg = V.SMCConfig(n_particles=a.particles, fps=fps / a.stride, device="cpu", seed=0)
         cache.clear()
         res = V.VideoSMC(pred, cfg).run(frames, ref_idx=0)
         valid = [D.fov_from_image(f) for f in frames]
