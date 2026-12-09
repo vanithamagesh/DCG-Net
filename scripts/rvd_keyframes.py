@@ -103,8 +103,8 @@ def evaluate(a, rvd, device):
         r["f1_by_hospital"] = {h: float(D.evaluate(probs, cs, thr)[0]["f1"]) for h, cs in sorted(by_h.items())}
         results[name] = r
         print(name, json.dumps({k: (round(v, 4) if isinstance(v, float) else v) for k, v in r.items()}), flush=True)
-    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
-    Path(a.out).write_text(json.dumps(results, indent=2))
+        Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+        Path(a.out).write_text(json.dumps(results, indent=2))
 
 
 def main():
