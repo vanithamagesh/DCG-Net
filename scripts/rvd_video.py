@@ -16,6 +16,7 @@ from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_e
 from dcgvideo.io import read_frames, read_mask, video_fps
 from dcgvideo.metrics import cldice, dice
 from dcgvideo.rvd import RVD
+from dcgvideo.stabilize import ecc_stabilize, fuse_with_transforms
 from dcgvideo.svp.classifier import FEATURES, SVPClassifier, analyse_draws
 
 
@@ -38,7 +39,11 @@ def seg_metrics(p, y, v, thr):
 def run(a, rvd, device):
     model, ck_thr = D.load_checkpoint(a.weights, device, p_drop=a.p_drop)
     thr = a.threshold if a.threshold is not None else ck_thr
-    pred = V.make_dcgnet_predictor(model, T=a.mc, device=device, keep=a.mc)
+    base_pred = V.make_dcgnet_predictor(model, T=a.mc, device=device, keep=a.mc)
+    cache = {}
+
+    def pred(frame):
+        r = base_pred(frame); cache[id(frame)] = (r["mean"], r["var"]); return r
     out = Path(a.out); (out / "series").mkdir(parents=True, exist_ok=True)
     done = {json.loads(l)["video"] for l in open(out / "results.jsonl")} if (out / "results.jsonl").exists() else set()
     vids = [v for v in rvd.videos(a.split) if Path(rvd.video_path(v)).exists()][: a.limit]
@@ -53,8 +58,13 @@ def run(a, rvd, device):
         frames = read_frames(path, max_frames=a.frames, stride=a.stride, max_side=a.max_side, start=kf.frame)
         mask = read_mask(kf.mask, shape=frames[0].shape[:2])
         cfg = V.SMCConfig(n_particles=a.particles, fps=fps / a.stride, device=device, seed=0)
+        cache.clear()
         res = V.VideoSMC(pred, cfg).run(frames, ref_idx=0)
-        fov = D.fov_from_image(frames[0]); fr = res["fused_ref"]; vv = fov & fr["covered"]
+        valid = [D.fov_from_image(f) for f in frames]
+        probs = [cache[id(f)][0] for f in frames]; vars_ = [cache[id(f)][1] for f in frames]
+        A_ecc, ecc_ok = ecc_stabilize(frames, 0, valid)
+        stab = fuse_with_transforms(probs, vars_, valid, A_ecc, res["quality"], 0, cfg.anchor_weight, cfg.pooling)
+        fov = D.fov_from_image(frames[0]); fr = res["fused_ref"]; vv = fov & fr["covered"] & stab["covered"]
         row = {"video": v, "svp": rvd.svp.get(v), "hospital": rvd.hospital.get(v), "device": rvd.device.get(v),
                "keyframe": kf.frame, "frames": len(frames), "fps": fps, "stride": a.stride,
                "fused_frames": int(res["fused"].sum()), "rescued_frames": int(res["rescued"].sum()),
@@ -62,6 +72,8 @@ def run(a, rvd, device):
                "n_profiles": int(res["n_profiles"]), "threshold": thr}
         row["single"] = seg_metrics(res["ref_prob"], mask, vv, thr)
         row["fused"] = seg_metrics(fr["prob"], mask, vv, thr)
+        row["stabilized"] = seg_metrics(stab["prob"], mask, vv, thr)
+        row["ecc_converged"] = float(ecc_ok.mean())
         if row["fused"]:
             y = mask[vv]; pf = fr["prob"][vv]; ps = res["ref_prob"][vv]
             row["fused"]["err_auroc_temporal"] = error_detection_auroc(fr["temporal"][vv], pf, y, thr)
@@ -76,7 +88,8 @@ def run(a, rvd, device):
             f.write(json.dumps(clean(row)) + "\n")
         print(json.dumps(clean({k: row[k] for k in ("video", "svp", "frames", "fused_frames", "seconds")} |
                                {"dice_single": row["single"].get("dice"), "dice_fused": row["fused"].get("dice"),
-                                "ap_single": row["single"].get("ap"), "ap_fused": row["fused"].get("ap")})), flush=True)
+                                "dice_stab": row["stabilized"].get("dice"), "ap_single": row["single"].get("ap"),
+                                "ap_fused": row["fused"].get("ap"), "ap_stab": row["stabilized"].get("ap")})), flush=True)
 
 
 def summarize(a):
@@ -84,14 +97,17 @@ def summarize(a):
     from sklearn.metrics import roc_auc_score
     from sklearn.model_selection import StratifiedKFold
     rows = [json.loads(l) for l in open(Path(a.out) / "results.jsonl")]
-    seg = [r for r in rows if r["single"] and r["fused"]]
+    seg = [r for r in rows if r["single"] and r["fused"] and r.get("stabilized")]
     S = {"videos": len(rows), "videos_with_segmentation": len(seg)}
     for m in ("dice", "cldice", "ap", "auc", "ece", "brier"):
-        s = np.array([r["single"][m] for r in seg], float); f = np.array([r["fused"][m] for r in seg], float)
-        ok = np.isfinite(s) & np.isfinite(f)
-        p = float(wilcoxon(f[ok], s[ok]).pvalue) if ok.sum() > 5 and np.any(f[ok] != s[ok]) else None
-        S[m] = {"single": float(np.mean(s[ok])), "fused": float(np.mean(f[ok])), "fused_better_fraction": float(np.mean(f[ok] > s[ok])),
-                "wilcoxon_p": p}
+        vals = {k: np.array([r[k][m] for r in seg], float) for k in ("single", "stabilized", "fused")}
+        ok = np.all([np.isfinite(v) for v in vals.values()], 0)
+        entry = {k: float(np.mean(v[ok])) for k, v in vals.items()}
+        for k in ("single", "stabilized"):
+            d = (vals["fused"][ok] - vals[k][ok]) * (-1 if m in ("ece", "brier") else 1)
+            entry[f"fused_vs_{k}_better_fraction"] = float(np.mean(d > 0))
+            entry[f"fused_vs_{k}_wilcoxon_p"] = float(wilcoxon(vals["fused"][ok], vals[k][ok]).pvalue) if ok.sum() > 5 and np.any(d != 0) else None
+        S[m] = entry
     for k in ("err_auroc_temporal", "err_auroc_epistemic"):
         S[k] = float(np.nanmean([r["fused"].get(k) if r["fused"].get(k) is not None else np.nan for r in seg]))
     S["err_auroc_variance_single"] = float(np.nanmean([r["single"].get("err_auroc_variance") if r["single"].get("err_auroc_variance") is not None else np.nan for r in seg]))
