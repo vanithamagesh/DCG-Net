@@ -1,16 +1,9 @@
-"""Detection of heartbeat-locked periodicity in a vein-width series, with a Monte Carlo permutation test.
-
-The statistic is the peak of the normalised Lomb-Scargle periodogram in the cardiac band (handles frames that
-were dropped for quality). The null distribution is built by circular block shuffling: blocks shorter than one
-heartbeat are permuted, which destroys periodicity at the heart rate but keeps short-range correlation
-(registration jitter, blur), so the test is not fooled by smooth noise.
-"""
 from __future__ import annotations
 
 import numpy as np
 from scipy.signal import lombscargle
 
-CARDIAC_BAND = (0.8, 2.0)     # Hz (48-120 beats per minute)
+CARDIAC_BAND = (0.8, 2.0)
 
 
 def _clean(x, fps):
@@ -20,13 +13,12 @@ def _clean(x, fps):
 
 
 def periodogram(x, fps, fmin=0.3, fmax=None, n=400):
-    """Normalised Lomb-Scargle periodogram of a (possibly gappy) series; returns (freqs Hz, power)."""
     t, y = _clean(x, fps)
     fmax = fmax or min(4.0, 0.5 * fps)
     f = np.linspace(fmin, fmax, n)
     if len(y) < 8 or np.std(y) == 0:
         return f, np.zeros_like(f)
-    y = y - np.polyval(np.polyfit(t, y, 1), t)                 # remove linear drift
+    y = y - np.polyval(np.polyfit(t, y, 1), t)
     p = lombscargle(t, y, 2 * np.pi * f, normalize=True)
     return f, p
 
@@ -47,7 +39,6 @@ def _block_shuffle(x, block, rng):
 
 
 def permutation_test(x, fps, n_perm=500, block_s=0.24, band=CARDIAC_BAND, rng=None):
-    """Monte Carlo p-value for 'no heartbeat-locked periodicity'. Returns dict(stat, freq, p)."""
     rng = rng or np.random.default_rng(0)
     stat, freq = band_peak(x, fps, band)
     block = max(2, int(round(block_s * fps)))
@@ -57,7 +48,6 @@ def permutation_test(x, fps, n_perm=500, block_s=0.24, band=CARDIAC_BAND, rng=No
 
 
 def bandpass_amplitude(x, fps, band=CARDIAC_BAND):
-    """Peak-to-peak amplitude (5th-95th percentile) of the band-passed series, relative to its median level."""
     x = np.asarray(x, np.float64); ok = np.isfinite(x)
     if ok.sum() < 8:
         return np.nan

@@ -1,14 +1,3 @@
-"""Training for handheld fundus video.
-
-S1  pretrain: still-image patches (DRIVE/CHASE/STARE) + on-the-fly Monte Carlo synthetic clips with the
-    temporal-consistency loss; DCG-Net with spatial dropout (MC dropout at inference).
-      python scripts/train_video.py s1 --data data/sgl/dataset --stare data/stare --out runs_video/s1
-    Without any data (smoke test / procedural only):
-      python scripts/train_video.py s1 --procedural 50 --steps 200 --out runs_video/s1_proc
-S2  fine-tune on the annotated frames of a video manifest (dcgvideo.io), validation by patient:
-      python scripts/train_video.py s2 --manifest data/rvd/manifest.csv --init runs_video/s1/model.pt --out runs_video/s2
-    Use --test-clinic to hold out one clinic (leave-one-clinic-out).
-"""
 import argparse
 import random
 import sys
@@ -18,9 +7,9 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgnet as D  # noqa: E402
-import dcgvideo as V  # noqa: E402
-from dcgvideo.train import pretrain  # noqa: E402
+import dcgnet as D
+import dcgvideo as V
+from dcgvideo.train import pretrain
 
 
 def stage1(a, device):

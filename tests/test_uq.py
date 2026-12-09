@@ -12,10 +12,10 @@ def _x(h=48, w=40, seed=0):
 
 def test_checkpoints_load_into_dropout_variant():
     a = DCGNet(width=8); b = DCGNet(width=8, p_drop=0.2)
-    b.load_state_dict(a.state_dict())                      # dropout adds no parameters
+    b.load_state_dict(a.state_dict())
     a.eval(); b.eval()
     x = _x()[None]
-    assert torch.allclose(a(x)["logits"], b(x)["logits"])  # identical in eval mode
+    assert torch.allclose(a(x)["logits"], b(x)["logits"])
 
 
 def test_mc_dropout_gives_variance_and_valid_maps():
@@ -24,7 +24,7 @@ def test_mc_dropout_gives_variance_and_valid_maps():
     assert r["mean"].shape == (48, 40) and r["samples"].shape == (4, 48, 40)
     assert r["var"].max() > 0
     assert np.all(r["mi"] >= 0) and np.all(r["entropy"] + 1e-6 >= r["aleatoric"])
-    assert not m.training                                  # model left in eval mode
+    assert not m.training
 
 
 def test_enable_mc_dropout_requires_dropout():

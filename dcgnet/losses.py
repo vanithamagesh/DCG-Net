@@ -1,10 +1,3 @@
-"""Training objective of DCG-Net.
-
-L = L_reg(P, Y) + lambda_cl(t) * L_clDice + sum_k lambda_k * L_reg(P_k, Y)
-  L_reg   = BCE + 0.5 * soft Dice, both restricted to FOV pixels
-  L_clDice= 1 - 2 Tprec Tsens / (Tprec + Tsens)  (soft skeleton, 6 iterations)
-  lambda_cl(t) = 0.2 * min(1, t / 0.2T);  lambda_1..3 = 0.3, 0.2, 0.1 (auxiliary heads at 1/2, 1/4, 1/8)
-"""
 from __future__ import annotations
 
 import torch
@@ -44,7 +37,6 @@ def cldice_loss(p, y, y_skeleton, m):
 
 
 def dcgnet_loss(out, y, fov, y_skeleton, progress, cldice_weight=0.2, ramp=0.2):
-    """progress = t / T in [0, 1]."""
     loss = region_loss(out["logits"], y, fov)
     loss = loss + cldice_weight * min(1.0, progress / ramp) * cldice_loss(torch.sigmoid(out["logits"]), y, y_skeleton, fov)
     for i, w in AUX_WEIGHTS:

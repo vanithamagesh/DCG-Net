@@ -1,11 +1,3 @@
-"""DCG-Net: deep context-gated encoder-decoder network for retinal vessel segmentation.
-
-Components
-  * five-level residual encoder (32, 64, 128, 256, 256 channels, 1/16 resolution at the bottleneck)
-  * multi-dilation context (MDC) module at the bottleneck (dilations 1, 2, 4, 8)
-  * spatially gated skip connections, gate computed from [upsampled decoder feature, encoder feature]
-  * residual decoder with deep supervision heads at 1/2, 1/4 and 1/8 resolution (training only)
-"""
 from __future__ import annotations
 
 import torch
@@ -18,8 +10,6 @@ def bn(c):
 
 
 class ResBlock(nn.Module):
-    """Two 3x3 convolutions with batch normalisation and a (projected) identity shortcut."""
-
     def __init__(self, ci, co, d=1):
         super().__init__()
         self.body = nn.Sequential(nn.Conv2d(ci, co, 3, padding=d, dilation=d, bias=False), bn(co), nn.ReLU(inplace=True),
@@ -31,8 +21,6 @@ class ResBlock(nn.Module):
 
 
 class Context(nn.Module):
-    """Multi-dilation context (MDC) module: parallel dilated branches, 1x1 projection, residual."""
-
     def __init__(self, c):
         super().__init__()
         self.b = nn.ModuleList([nn.Sequential(nn.Conv2d(c, c // 4, 3, padding=d, dilation=d, bias=False), bn(c // 4), nn.ReLU(inplace=True))
@@ -44,8 +32,6 @@ class Context(nn.Module):
 
 
 class SkipGate(nn.Module):
-    """Spatial gate alpha = sigmoid(W_b * ReLU(W_a * [D_up, S])); returns alpha * S."""
-
     def __init__(self, cd, cs):
         super().__init__()
         self.g = nn.Sequential(nn.Conv2d(cd + cs, cs // 2, 1), nn.ReLU(inplace=True), nn.Conv2d(cs // 2, 1, 1), nn.Sigmoid())
@@ -55,8 +41,6 @@ class SkipGate(nn.Module):
 
 
 class DCGNet(nn.Module):
-    """Deep context-gated network (5.90 M parameters at width 32)."""
-
     def __init__(self, width=32, in_channels=5, p_drop=0.0):
         super().__init__()
         self.p_drop = float(p_drop)
@@ -67,8 +51,6 @@ class DCGNet(nn.Module):
         self.dec = nn.ModuleList([ResBlock(c[i + 1] + c[i], c[i]) for i in range(4)])
         self.head = nn.Conv2d(c[0], 1, 1)
         self.aux = nn.ModuleList([nn.Conv2d(c[i], 1, 1) for i in (1, 2, 3)])
-        # optional spatial dropout after the bottleneck and each decoder block (MC dropout); parameter-free,
-        # so checkpoints trained with or without it load into either variant
         self.drop = nn.ModuleList([nn.Dropout2d(self.p_drop) if self.p_drop > 0 else nn.Identity() for _ in range(5)])
 
     def forward(self, x):
@@ -94,8 +76,6 @@ def count_parameters(m):
 
 
 def load_checkpoint(path, device="cpu", p_drop=None):
-    """Load a DCG-Net checkpoint; returns (model in eval mode, validation-selected threshold).
-    p_drop overrides the dropout rate stored in the checkpoint configuration (None keeps it)."""
     ck = torch.load(path, map_location="cpu", weights_only=False)
     cfg = ck.get("cfg", {})
     m = DCGNet(cfg.get("width", 32), p_drop=cfg.get("p_drop", 0.0) if p_drop is None else p_drop)

@@ -1,4 +1,3 @@
-"""Monte Carlo image-formation effects of a smartphone fundus camera, applied per frame."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -9,20 +8,19 @@ import numpy as np
 
 @dataclass
 class OpticsRanges:
-    defocus: tuple = (0.0, 2.2)        # Gaussian blur sigma (px)
-    exposure: tuple = (0.2, 0.7)       # fraction of the frame interval the shutter is open (motion blur length)
-    vignette: tuple = (0.1, 0.6)       # radial falloff strength
+    defocus: tuple = (0.0, 2.2)
+    exposure: tuple = (0.2, 0.7)
+    vignette: tuple = (0.1, 0.6)
     gain: tuple = (0.6, 1.3)
     gamma: tuple = (0.8, 1.25)
-    cast: tuple = (0.88, 1.12)         # per-channel colour gain
+    cast: tuple = (0.88, 1.12)
     p_glare: float = 0.35
-    glare: tuple = (40.0, 160.0)       # peak glare intensity (grey levels)
-    noise: tuple = (1.0, 7.0)          # Gaussian noise SD (grey levels)
-    jpeg: tuple = (35, 95)             # JPEG quality
+    glare: tuple = (40.0, 160.0)
+    noise: tuple = (1.0, 7.0)
+    jpeg: tuple = (35, 95)
 
 
 def sample_clip_optics(rng, R=OpticsRanges()):
-    """Parameters that stay fixed within a clip (camera and illumination); per-frame jitter is added later."""
     u = lambda r: rng.uniform(*r)
     return dict(defocus=u(R.defocus), exposure=u(R.exposure), vignette=u(R.vignette), gain=u(R.gain),
                 gamma=u(R.gamma), cast=rng.uniform(*R.cast, 3), glare=rng.random() < R.p_glare,
@@ -44,7 +42,6 @@ def motion_blur_kernel(dx, dy, exposure):
 
 
 def apply_optics(frame, p, rng, velocity=(0.0, 0.0), aperture=None):
-    """frame uint8 HxWx3 -> degraded uint8 frame. p from sample_clip_optics; velocity = image motion (px/frame)."""
     H, W = frame.shape[:2]
     x = frame.astype(np.float32)
     sig = max(0.0, p["defocus"] + rng.normal(0, 0.3))
@@ -56,7 +53,7 @@ def apply_optics(frame, p, rng, velocity=(0.0, 0.0), aperture=None):
     yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
     r2 = ((xx - W / 2) ** 2 + (yy - H / 2) ** 2) / (0.5 * max(H, W)) ** 2
     x = x * (1 - p["vignette"] * r2)[..., None]
-    gain = p["gain"] * (1 + rng.normal(0, 0.03))           # flicker of the illumination
+    gain = p["gain"] * (1 + rng.normal(0, 0.03))
     x = 255 * np.clip(x * gain * p["cast"] / 255, 0, 1) ** p["gamma"]
     if p["glare"]:
         gx, gy = p["glare_pos"] * [W, H] + rng.normal(0, 2, 2)

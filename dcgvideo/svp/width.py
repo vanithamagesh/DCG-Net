@@ -1,10 +1,3 @@
-"""Vein width near the optic disc, measured on probability maps along normals to the centreline.
-
-Profiles are built once in reference-frame coordinates (from the reference frame's vessel probability) and
-mapped into every frame with that frame's registration, so the same vein cross-sections are followed through
-the video. Width of a cross-section = integral of the vessel probability along the normal over the run of
-pixels around the centre where p > p_stop ("soft width", sub-pixel and robust to the threshold).
-"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -17,18 +10,16 @@ from skimage.morphology import skeletonize
 
 @dataclass
 class Profiles:
-    points: np.ndarray     # P x 2 (x, y) centreline points, reference coordinates
-    normals: np.ndarray    # P x 2 unit normals
-    offsets: np.ndarray    # L sample offsets along the normal (px)
+    points: np.ndarray
+    normals: np.ndarray
+    offsets: np.ndarray
     step: float
 
     def sample_coords(self):
-        """P x L x 2 sample positions."""
         return self.points[:, None, :] + self.offsets[None, :, None] * self.normals[:, None, :]
 
 
 def build_profiles(prob, disc, ring=(0.5, 1.4), thick_quantile=0.5, half_len=None, step=0.5, spacing=3, threshold=0.5):
-    """Cross-sections of the thicker vessels (veins) in a ring around the disc. Returns Profiles (P may be 0)."""
     cx, cy, r = disc
     m = prob >= threshold
     sk = skeletonize(m); rad = ndi.distance_transform_edt(m)
@@ -42,13 +33,11 @@ def build_profiles(prob, disc, ring=(0.5, 1.4), thick_quantile=0.5, half_len=Non
     keep = rads >= np.quantile(rads, thick_quantile)
     pts_all = np.stack([xs, ys], 1).astype(np.float64)
     pts = pts_all[keep]
-    # thin out to one profile every `spacing` px
     tree = cKDTree(pts); taken = np.zeros(len(pts), bool); order = []
     for i in range(len(pts)):
         if not taken[i]:
             order.append(i); taken[tree.query_ball_point(pts[i], spacing)] = True
     pts = pts[order]
-    # tangent from PCA of the skeleton neighbourhood
     tree_all = cKDTree(pts_all); normals = []
     for p in pts:
         nb = pts_all[tree_all.query_ball_point(p, 5)]
@@ -65,8 +54,6 @@ def build_profiles(prob, disc, ring=(0.5, 1.4), thick_quantile=0.5, half_len=Non
 
 
 def soft_widths(prob, profiles, coords=None, p_stop=0.15):
-    """Width (px) of every profile on one probability map. coords: optional P x L x 2 sample positions already
-    mapped into this map's coordinates (default: the profiles' own positions). NaN where a profile leaves the map."""
     if len(profiles.points) == 0:
         return np.zeros(0)
     c = profiles.sample_coords() if coords is None else coords
@@ -85,8 +72,6 @@ def soft_widths(prob, profiles, coords=None, p_stop=0.15):
 
 
 def width_series(widths):
-    """Per-frame summary of profile widths: T x P (NaN allowed) -> T, the median over profiles after removing
-    each profile's own mean (so profiles of different calibre contribute changes, not levels), plus the mean level."""
     widths = np.asarray(widths, np.float64)
     good = np.isfinite(widths).mean(0) > 0.5
     w = widths[:, good]

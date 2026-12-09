@@ -1,0 +1,83 @@
+[
+  {
+    "setting": "full (N=256)",
+    "median_err_px": 1.7879749736653765,
+    "p90_err_px": 5.113817994482278,
+    "within_2px": 0.5435897435897435,
+    "no_registration_median_px": 20.62372166009641,
+    "ap_single": 0.9774021464523921,
+    "ap_fused": 0.9797975670366871
+  },
+  {
+    "setting": "N=16",
+    "median_err_px": 1.7598592824263668,
+    "p90_err_px": 5.092803564941054,
+    "within_2px": 0.5820512820512821,
+    "no_registration_median_px": 20.62372166009641,
+    "ap_single": 0.9774021464523921,
+    "ap_fused": 0.9562915796243902
+  },
+  {
+    "setting": "N=64",
+    "median_err_px": 1.9562162867811643,
+    "p90_err_px": 5.621875198145388,
+    "within_2px": 0.5051282051282051,
+    "no_registration_median_px": 20.62372166009641,
+    "ap_single": 0.9774021464523921,
+    "ap_fused": 0.9696746859078409
+  },
+  {
+    "setting": "N=1024",
+    "median_err_px": 1.1006720038721802,
+    "p90_err_px": 3.2660804191198847,
+    "within_2px": 0.7230769230769231,
+    "no_registration_median_px": 20.62372166009641,
+    "ap_single": 0.9774021464523921,
+    "ap_fused": 0.9857238501473546
+  },
+  {
+    "setting": "no annealing",
+    "median_err_px": 1.4919392059628618,
+    "p90_err_px": 4.450995030383242,
+    "within_2px": 0.6615384615384615,
+    "no_registration_median_px": 20.62372166009641,
+    "ap_single": 0.9774021464523921,
+    "ap_fused": 0.9749129509086123
+  },
+  {
+    "setting": "no rescue",
+    "median_err_px": 1.656694794183756,
+    "p90_err_px": 8.376691198449754,
+    "within_2px": 0.5717948717948718,
+    "no_registration_median_px": 20.62372166009641,
+    "ap_single": 0.9774021464523921,
+    "ap_fused": 0.9748797860663163
+  },
+  {
+    "setting": "no ICP",
+    "median_err_px": 3.228976746258333,
+    "p90_err_px": 13.029976215503748,
+    "within_2px": 0.37948717948717947,
+    "no_registration_median_px": 20.62372166009641,
+    "ap_single": 0.9774021464523921,
+    "ap_fused": 0.9374058049507683
+  },
+  {
+    "setting": "no anchor",
+    "median_err_px": 2.138657590824499,
+    "p90_err_px": 6.739654986140704,
+    "within_2px": 0.48717948717948717,
+    "no_registration_median_px": 20.62372166009641,
+    "ap_single": 0.9774021464523921,
+    "ap_fused": 0.9573879465404413
+  },
+  {
+    "setting": "log-odds pooling",
+    "median_err_px": 1.4642657766848934,
+    "p90_err_px": 5.373010713708403,
+    "within_2px": 0.5974358974358974,
+    "no_registration_median_px": 20.62372166009641,
+    "ap_single": 0.9774021464523921,
+    "ap_fused": 0.9769306498706319
+  }
+]

@@ -1,11 +1,3 @@
-"""Train three DCG-Net models (seeds 1-3) on DRIVE or CHASE_DB1, build the ensemble and test once.
-
-    python scripts/train_eval.py --data DATA_ROOT --dataset DRIVE --out runs
-
-Four images of the official training set are held out for checkpoint and threshold selection
-(DRIVE 22, 27, 34, 39; CHASE_DB1 09L, 09R, 10L, 10R). Test images are used only for the final evaluation.
-Finished models are skipped on restart.
-"""
 import argparse
 import csv
 import json
@@ -16,7 +8,7 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgnet as D  # noqa: E402
+import dcgnet as D
 
 
 def write_rows(path, rows):

@@ -26,6 +26,8 @@ dcgvideo/io.py            video/frame-folder reading, clip manifest (CSV)
 dcgvideo/metrics.py       Dice, clDice, flicker, hierarchical bootstrap
 scripts/demo_video.py     end-to-end demo on a synthetic clip (no data needed)
 scripts/ablate.py         ablation of the SMC components on synthetic clips (no data needed)
+scripts/synthetic_benchmark.py  full synthetic benchmark: registration, segmentation, uncertainty, SVP (no data needed)
+scripts/run_synthetic.sh  runs the tests, the demo, the synthetic benchmark and the ablation into results/
 scripts/make_synth.py     render a fixed synthetic clip set
 scripts/train_video.py    S1 pretraining, S2 fine-tuning on annotated video frames
 scripts/make_manifest.py  build the clip manifest for a video dataset
@@ -66,9 +68,15 @@ tests/                    pytest suite (python -m pytest -q tests)
 ```bash
 pip install -r requirements.txt
 python -m pytest -q tests
-python scripts/demo_video.py --out demo_out          # writes demo_out/demo.png and summary.json
-python scripts/ablate.py --clips 6 --out runs_ablate
+bash scripts/run_synthetic.sh
 ```
+
+`run_synthetic.sh` writes:
+- `results/demo/` (`demo.png`, `summary.json`);
+- `results/synthetic/` (`results.md`, `results.json`, `per_clip.csv`, `figures/`);
+- `results/ablation/` (`ablation.md`, `ablation.json`).
+
+It takes about 15 minutes on a 4-core CPU.
 
 ## With data
 

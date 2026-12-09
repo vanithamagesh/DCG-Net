@@ -33,7 +33,6 @@ def test_procedural_fundus():
 def test_clip_labels_follow_the_motion():
     src = procedural_fundus(384, seed=2)
     c = render_clip(src, T=6, out=128, rng=np.random.default_rng(0), svp=False, degrade=False)
-    # warping frame 0's mask with the known transform reproduces frame 3's mask (exact labels)
     M = pair_warp(c["A"], 0, 3)
     w = cv2.warpAffine(c["masks"][0].astype(np.float32), M, (128, 128)) > 0.5
     both = c["valid"][3] & (cv2.warpAffine(c["valid"][0].astype(np.uint8), M, (128, 128), flags=cv2.INTER_NEAREST) > 0)
@@ -47,7 +46,7 @@ def test_pulsation_changes_vein_width():
                     prior=MotionPrior(sigma=(0, 0, 0, 0), p_jump=0, tremor_px=0))
     area = c["masks"].sum((1, 2)).astype(float)
     assert c["svp"] and area.std() > 0
-    assert np.corrcoef(area, c["delta"])[0, 1] > 0.8         # area follows the radius change
+    assert np.corrcoef(area, c["delta"])[0, 1] > 0.8
 
 
 def test_fit_motion_prior_recovers_scale():

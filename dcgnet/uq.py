@@ -1,13 +1,3 @@
-"""Monte Carlo uncertainty for DCG-Net: MC dropout, Monte Carlo test-time augmentation and deep ensembles.
-
-All estimators return the same dictionary of per-pixel maps (numpy, H x W):
-  mean      predictive probability  E[p]
-  var       variance of the sampled probabilities  Var[p]
-  entropy   predictive entropy  H(E[p])                      (total uncertainty)
-  aleatoric expected entropy  E[H(p)]
-  mi        mutual information  H(E[p]) - E[H(p)]           (epistemic part, BALD)
-  samples   the first `keep` sampled probability maps, K x H x W (optional)
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -18,7 +8,6 @@ EPS = 1e-6
 
 
 def enable_mc_dropout(model):
-    """Evaluation mode everywhere (batch norm uses running statistics) except dropout layers."""
     model.eval()
     n = 0
     for m in model.modules():
@@ -35,7 +24,6 @@ def _binary_entropy(p):
 
 
 def summarize_samples(samples, keep=0):
-    """samples: tensor K x H x W of probabilities -> dict of numpy maps (see module docstring)."""
     samples = samples.float()
     mean = samples.mean(0)
     ent = _binary_entropy(mean); ale = _binary_entropy(samples).mean(0)
@@ -47,7 +35,6 @@ def summarize_samples(samples, keep=0):
 
 
 def _as_input(x, device):
-    """Accept a dcgnet.data.Case, a H x W x C feature array or a (1 x) C x H x W tensor."""
     if hasattr(x, "x"):
         x = x.x
     if isinstance(x, np.ndarray):
@@ -65,7 +52,6 @@ def _forward_probs(model, xb, device):
 
 @torch.inference_mode()
 def mc_dropout_predict(model, x, T=20, batch=4, device="cpu", keep=0, seed=None):
-    """T stochastic forward passes with dropout active, run `batch` at a time."""
     if seed is not None:
         torch.manual_seed(seed)
     enable_mc_dropout(model)
@@ -77,7 +63,7 @@ def mc_dropout_predict(model, x, T=20, batch=4, device="cpu", keep=0, seed=None)
     return summarize_samples(torch.cat(outs), keep)
 
 
-_VIEWS = [(k, f) for k in range(4) for f in (False, True)]       # the 8 elements of the dihedral group D4
+_VIEWS = [(k, f) for k in range(4) for f in (False, True)]
 
 
 def _view(x, k, f):
@@ -92,9 +78,6 @@ def _unview(p, k, f):
 
 @torch.inference_mode()
 def mc_tta_predict(model, x, T=16, device="cpu", keep=0, seed=0, jitter=0.1, mc_dropout=False):
-    """Monte Carlo test-time augmentation: each sample draws a random dihedral view (rotation by k*90 degrees,
-    optional flip) and a random affine intensity jitter of the input channels; with mc_dropout=True dropout is
-    also active, so each sample is a draw from the joint augmentation x weight distribution."""
     g = torch.Generator().manual_seed(seed)
     if mc_dropout:
         enable_mc_dropout(model)
@@ -113,7 +96,6 @@ def mc_tta_predict(model, x, T=16, device="cpu", keep=0, seed=0, jitter=0.1, mc_
 
 @torch.inference_mode()
 def ensemble_predict(models, x, device="cpu", keep=0, tta=True):
-    """Deep ensemble; each member contributes its (4-view flip averaged) probability map as one sample."""
     from .engine import predict
     from .data import Case
     samples = []
@@ -126,9 +108,7 @@ def ensemble_predict(models, x, device="cpu", keep=0, tta=True):
     return summarize_samples(torch.stack(samples), keep)
 
 
-# ---------------------------------------------------------------- calibration and uncertainty quality
 def expected_calibration_error(p, y, n_bins=15):
-    """Equal-width-bin ECE of probabilities p against binary labels y (flattened)."""
     p = np.asarray(p, np.float64).ravel(); y = np.asarray(y).ravel().astype(np.float64)
     bins = np.minimum((p * n_bins).astype(int), n_bins - 1)
     cnt = np.bincount(bins, minlength=n_bins)
@@ -143,7 +123,6 @@ def brier_score(p, y):
 
 
 def error_detection_auroc(uncertainty, p, y, threshold=0.5):
-    """AUROC of the uncertainty map as a detector of the pixels the thresholded prediction gets wrong."""
     from sklearn.metrics import roc_auc_score
     err = ((np.asarray(p) >= threshold) != (np.asarray(y) > 0)).ravel()
     if err.all() or not err.any():
@@ -152,7 +131,6 @@ def error_detection_auroc(uncertainty, p, y, threshold=0.5):
 
 
 def risk_coverage(uncertainty, p, y, threshold=0.5, n=50):
-    """Pixel error rate among the most certain fraction c of pixels, for c in (0, 1]; returns (coverage, risk, AURC)."""
     u = np.asarray(uncertainty).ravel(); err = ((np.asarray(p) >= threshold) != (np.asarray(y) > 0)).ravel()
     order = np.argsort(u, kind="stable"); cum = np.cumsum(err[order]) / np.arange(1, len(u) + 1)
     cov = np.linspace(1 / n, 1, n); idx = np.maximum((cov * len(u)).astype(int) - 1, 0)

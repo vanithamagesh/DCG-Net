@@ -1,7 +1,3 @@
-"""Evaluate released DCG-Net weights on the DRIVE or CHASE_DB1 test set (single models and ensemble).
-
-    python scripts/evaluate.py --data DATA_ROOT --dataset DRIVE --weights weights/dcgnet_drive_seed*.pt --ensemble-threshold 0.52
-"""
 import argparse
 import sys
 from pathlib import Path
@@ -9,9 +5,9 @@ from pathlib import Path
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import dcgnet as D  # noqa: E402
+import dcgnet as D
 
-ENSEMBLE_THRESHOLD = {"DRIVE": 0.52, "CHASE": 0.72}  # selected on the held-out validation images
+ENSEMBLE_THRESHOLD = {"DRIVE": 0.52, "CHASE": 0.72}
 
 
 def main():

@@ -1,18 +1,3 @@
-"""Uncertainty-weighted fusion of per-frame vessel probabilities on a reference canvas.
-
-Each frame is warped onto the canvas with k particles drawn from the filter (a Monte Carlo approximation of
-the registration posterior). At every canvas pixel the fusion keeps precision-weighted sums, with weight
-  w = q_t * valid / (var_t + v0) / k
-(q_t frame quality, var_t MC-dropout variance). Pooling is a weighted mean, not a product of likelihoods,
-because consecutive frames are strongly correlated and a product would be overconfident:
-  pooling="linear"   prob = sum w p / sum w            (default: robust to saturated per-frame outputs)
-  pooling="logodds"  prob = sigmoid(sum w logit p / sum w), with p clamped to [clamp, 1 - clamp]
-Outputs per pixel:
-  prob        pooled probability
-  epistemic   sum w var / sum w                  (network uncertainty, averaged over frames)
-  temporal    weighted variance of p over frames and particles (registration + frame-to-frame disagreement)
-  coverage    sum of weights (how much evidence the pixel received)
-"""
 from __future__ import annotations
 
 import numpy as np
@@ -28,13 +13,12 @@ class Fusion:
         self.sw, self.swl, self.swp, self.swp2, self.swv = z(), z(), z(), z(), z()
 
     def add(self, prob, var, valid, A_frame_to_canvas, quality=1.0):
-        """prob, var: H x W numpy; valid: H x W bool; A_frame_to_canvas: k x 2 x 3 torch (k particles)."""
         k = len(A_frame_to_canvas)
         x = torch.from_numpy(np.stack([prob, var, valid.astype(np.float32)])).float()[None].to(self.device).expand(k, -1, -1, -1)
         Ainv = G.invert_t(A_frame_to_canvas.double()).float()
-        y = G.warp_t(x.contiguous(), Ainv, self.hw)                          # k x 3 x Hc x Wc
+        y = G.warp_t(x.contiguous(), Ainv, self.hw)
         p = y[:, 0].double().clamp(0, 1); v = y[:, 1].double().clamp_min(0)
-        inside = (y[:, 2] > 0.999).double()                                  # strictly inside the valid area
+        inside = (y[:, 2] > 0.999).double()
         w = quality * inside / (v + self.v0) / k
         pc = p.clamp(self.clamp, 1 - self.clamp)
         self.sw += w.sum(0); self.swl += (w * torch.log(pc / (1 - pc))).sum(0)
