@@ -76,6 +76,15 @@ def run(a, rvd, device):
         row["fused"] = seg_metrics(fr["prob"], mask, vv, thr)
         row["stabilized"] = seg_metrics(stab["prob"], mask, vv, thr)
         row["ecc_converged"] = float(ecc_ok.mean())
+        q_smc = np.asarray(res["quality"], float) * res["fused"]; q_smc[0] = 0
+        q_all = np.asarray(res["quality"], float).copy(); q_all[0] = 0
+        eye = np.tile(np.array([[1.0, 0, 0], [0, 1.0, 0]]), (len(frames), 1, 1))
+        loo = {"smc": fuse_with_transforms(probs, vars_, valid, res["A"], q_smc, -1, 1.0, cfg.pooling),
+               "ecc": fuse_with_transforms(probs, vars_, valid, A_ecc, q_all, -1, 1.0, cfg.pooling),
+               "none": fuse_with_transforms(probs, vars_, valid, eye, q_all, -1, 1.0, cfg.pooling)}
+        v3 = fov & loo["smc"]["covered"] & loo["ecc"]["covered"] & loo["none"]["covered"]
+        row["transfer"] = {k: seg_metrics(x["prob"], mask, v3, thr) for k, x in loo.items()}
+        row["transfer"]["single"] = seg_metrics(res["ref_prob"], mask, v3, thr)
         if row["fused"]:
             y = mask[vv]; pf = fr["prob"][vv]; ps = res["ref_prob"][vv]
             row["fused"]["err_auroc_temporal"] = error_detection_auroc(fr["temporal"][vv], pf, y, thr)
@@ -110,6 +119,15 @@ def summarize(a):
             entry[f"fused_vs_{k}_better_fraction"] = float(np.mean(d > 0))
             entry[f"fused_vs_{k}_wilcoxon_p"] = float(wilcoxon(vals["fused"][ok], vals[k][ok]).pvalue) if ok.sum() > 5 and np.any(d != 0) else None
         S[m] = entry
+    tr = [r for r in rows if r.get("transfer") and all(r["transfer"].get(k) for k in ("smc", "ecc", "none", "single"))]
+    if tr:
+        T = {"videos": len(tr)}
+        for m in ("dice", "cldice", "ap", "auc"):
+            vals = {k: np.array([r["transfer"][k][m] for r in tr], float) for k in ("single", "none", "ecc", "smc")}
+            T[m] = {k: float(np.mean(v)) for k, v in vals.items()}
+            T[m]["smc_vs_ecc_wilcoxon_p"] = float(wilcoxon(vals["smc"], vals["ecc"]).pvalue) if len(tr) > 5 and np.any(vals["smc"] != vals["ecc"]) else None
+            T[m]["smc_better_than_ecc_fraction"] = float(np.mean(vals["smc"] > vals["ecc"]))
+        S["label_transfer_without_reference"] = T
     for k in ("err_auroc_temporal", "err_auroc_epistemic"):
         S[k] = float(np.nanmean([r["fused"].get(k) if r["fused"].get(k) is not None else np.nan for r in seg]))
     S["err_auroc_variance_single"] = float(np.nanmean([r["single"].get("err_auroc_variance") if r["single"].get("err_auroc_variance") is not None else np.nan for r in seg]))
