@@ -100,6 +100,36 @@ def load_stare(root):
     return cases
 
 
+IMAGE_EXT = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".ppm", ".gif"}
+
+
+def _match(stem, files):
+    """File whose stem equals `stem` or starts with `stem` followed by a separator (shortest such name)."""
+    c = [f for f in files if f.stem.lower() == stem.lower() or f.stem.lower().startswith(stem.lower() + "_")]
+    return min(c, key=lambda f: len(f.name)) if c else None
+
+
+def load_folder(images, labels, masks=None, scale=1.0, limit=None):
+    """Generic loader for further datasets (HRF, FIVES, IOSTAR, DR HAGIS, LES-AV, ...): one image folder, one
+    label folder and an optional FOV-mask folder; files are matched by name (e.g. 01_dr.JPG -> 01_dr.tif and
+    01_dr_mask.tif). Labels are binarised at 127. Without masks the FOV is derived from the image.
+    scale < 1 resizes images (area interpolation) and labels / masks (area, then > 0.5), e.g. 0.5 for HRF."""
+    lab = [f for f in Path(labels).iterdir() if f.suffix.lower() in IMAGE_EXT]
+    msk = [f for f in Path(masks).iterdir() if f.suffix.lower() in IMAGE_EXT] if masks else []
+    imgs = sorted(f for f in Path(images).iterdir() if f.suffix.lower() in IMAGE_EXT)[:limit]
+    rs = lambda a, interp: cv2.resize(a, None, fx=scale, fy=scale, interpolation=interp) if scale != 1 else a
+    cases = []
+    for p in imgs:
+        lp = _match(p.stem, lab)
+        if lp is None: raise FileNotFoundError(f"no label for {p.name} in {labels}")
+        im = rs(np.asarray(Image.open(p).convert("RGB")), cv2.INTER_AREA)
+        y = rs((np.asarray(Image.open(lp).convert("L")) > 127).astype(np.float32), cv2.INTER_AREA) > 0.5
+        mp = _match(p.stem, msk) if masks else None
+        v = rs((np.asarray(Image.open(mp).convert("L")) > 127).astype(np.float32), cv2.INTER_AREA) > 0.5 if mp else fov_from_image(im)
+        cases.append(Case(p.stem, im, y, v))
+    return cases
+
+
 class Patches(Dataset):
     """Random square patches. Centre drawn from thin-vessel pixels (p = 0.35), any vessel pixel (0.30)
     or any FOV pixel (0.35). Label-preserving augmentation: 90-degree rotations, flips, intensity jitter."""

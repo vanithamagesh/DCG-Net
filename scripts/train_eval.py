@@ -36,6 +36,7 @@ def main():
     ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3])
     ap.add_argument("--steps", type=int, default=6000)
     ap.add_argument("--workers", type=int, default=2)
+    ap.add_argument("--dropout", type=float, default=0.0, help="spatial dropout for Monte Carlo dropout (e.g. 0.1)")
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args(); out = a.out / a.dataset; out.mkdir(parents=True, exist_ok=True)
     log = lambda m: (print(f"[{time.strftime('%H:%M:%S')}] {m}", flush=True), open(out / "log.txt", "a").write(m + "\n"))
@@ -46,7 +47,7 @@ def main():
         ck = out / f"seed{s}" / "model.pt"
         if not ck.exists():
             log(f"training seed {s} on {len(tr)} images ({len(va)} held out)")
-            D.train(dict(seed=s, steps=a.steps, workers=a.workers), tr, va, out / f"seed{s}", a.device, log)
+            D.train(dict(seed=s, steps=a.steps, workers=a.workers, dropout=a.dropout), tr, va, out / f"seed{s}", a.device, log)
         m, t = D.load_checkpoint(ck, a.device); models.append(m)
         probs = {c.id: D.predict(m, c, a.device) for c in test}
         s_, rows = D.evaluate(probs, test, t); results[f"seed{s}"] = dict(s_, threshold=t)
