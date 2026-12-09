@@ -18,12 +18,20 @@ def download(name, dest):
     return False
 
 
+TOP = ("Spatial/", "Temporal/", "video_information/")
+
+
+def label_path(member):
+    hits = [member.find(t) for t in TOP if t in member]
+    return member[min(hits):] if hits else None
+
+
 def extract_labels(z, root):
     with zipfile.ZipFile(z) as f:
         for m in f.namelist():
-            if m.endswith("/"):
+            rel = label_path(m)
+            if rel is None or m.endswith("/"):
                 continue
-            rel = m.split("/", 1)[1]
             if rel.startswith("Spatial/images/") or rel.startswith("Spatial/masks/Binary/") or not rel.endswith(".png"):
                 out = root / "Labels" / rel; out.parent.mkdir(parents=True, exist_ok=True)
                 with f.open(m) as src, open(out, "wb") as dst:
@@ -33,6 +41,21 @@ def extract_labels(z, root):
     for a, b in pairs.items():
         if (root / "Labels" / a).exists() and not (meta / b).exists():
             shutil.copytree(root / "Labels" / a, meta / b)
+
+
+def scan_zips(folder):
+    labels, videos = None, []
+    for z in sorted(Path(folder).rglob("*.zip")):
+        try:
+            with zipfile.ZipFile(z) as f:
+                names = f.namelist()
+        except zipfile.BadZipFile:
+            print("not a valid zip (incomplete upload?):", z); continue
+        if any(n.endswith("Spatial/metadata/testing.json") for n in names):
+            labels = z
+        elif any(n.lower().endswith(".avi") for n in names):
+            videos.append(z)
+    return labels, videos
 
 
 def extract_videos(z, root, keep):
@@ -47,27 +70,29 @@ def extract_videos(z, root, keep):
     return n
 
 
-def fetch(name, zips, own):
-    if own and (Path(own) / name).exists():
-        return Path(own) / name, False
-    z = zips / name
-    return (z, True) if download(name, z) else (None, False)
-
-
 def main():
-    ap = argparse.ArgumentParser(description="Download RVD (Zenodo record 8287928, CC BY-NC-ND 4.0) and unpack it into data/rvd.")
+    ap = argparse.ArgumentParser(description="Unpack RVD (Zenodo record 8287928, CC BY-NC-ND 4.0) into data/rvd, from your own zip files and/or by download.")
     ap.add_argument("--root", default="data/rvd")
     ap.add_argument("--videos", default="eval", choices=["none", "eval", "all"],
                     help="eval: keep only the official validation and test videos; all: keep every video")
-    ap.add_argument("--zips", help="folder that already holds Labels.zip and videos_partN.zip; files found there are not downloaded")
+    ap.add_argument("--zips", help="folder with your RVD zip files (any names, searched recursively); whatever is missing is downloaded")
+    ap.add_argument("--no-download", action="store_true")
     ap.add_argument("--keep-zips", action="store_true")
     a = ap.parse_args(); root = Path(a.root); zips = root / "zips"; zips.mkdir(parents=True, exist_ok=True)
+    own_labels, own_videos = scan_zips(a.zips) if a.zips else (None, [])
+    if a.zips:
+        print("labels zip:", own_labels, "| video zips:", len(own_videos), flush=True)
     if not (root / "Labels" / "Spatial" / "images").exists():
-        z, mine = fetch("Labels.zip", zips, a.zips)
+        z = own_labels
         if z is None:
-            sys.exit("Labels.zip is missing and its download failed")
+            if a.no_download:
+                sys.exit("no labels zip found and --no-download given")
+            z = zips / "Labels.zip"
+            if not download("Labels.zip", z):
+                sys.exit("download of Labels.zip failed")
+        print("unpacking labels from", z, flush=True)
         extract_labels(z, root)
-        if mine and not a.keep_zips:
+        if z != own_labels and not a.keep_zips:
             z.unlink()
     if a.videos == "none":
         return
@@ -75,15 +100,23 @@ def main():
     if a.videos == "eval":
         sp = root / "meta" / "spatial"
         keep = set(json.load(open(sp / "testing.json"))) | set(json.load(open(sp / "validation.json")))
-        if all((root / "videos" / v).exists() for v in keep):
-            print("validation and test videos already present"); return
+    complete = lambda: keep is not None and all((root / "videos" / v).exists() for v in keep)
+    for z in own_videos:
+        if complete():
+            break
+        print(z.name, "videos extracted:", extract_videos(z, root, keep), flush=True)
+    used = {z.name for z in own_videos}
     for name in PARTS:
-        z, mine = fetch(name, zips, a.zips)
-        if z is None:
-            print("missing:", name); continue
+        if complete() or a.no_download or name in used:
+            continue
+        z = zips / name
+        if not download(name, z):
+            print("download failed:", name); continue
         print(name, "videos extracted:", extract_videos(z, root, keep), flush=True)
-        if mine and not a.keep_zips:
+        if not a.keep_zips:
             z.unlink()
+    n = len(list((root / "videos").glob("*.avi"))) if (root / "videos").exists() else 0
+    print("videos on disk:", n, "| validation and test complete:", complete() if keep is not None else "n/a")
 
 
 if __name__ == "__main__":
