@@ -47,19 +47,27 @@ def extract_videos(z, root, keep):
     return n
 
 
+def fetch(name, zips, own):
+    if own and (Path(own) / name).exists():
+        return Path(own) / name, False
+    z = zips / name
+    return (z, True) if download(name, z) else (None, False)
+
+
 def main():
     ap = argparse.ArgumentParser(description="Download RVD (Zenodo record 8287928, CC BY-NC-ND 4.0) and unpack it into data/rvd.")
     ap.add_argument("--root", default="data/rvd")
     ap.add_argument("--videos", default="eval", choices=["none", "eval", "all"],
                     help="eval: keep only the official validation and test videos; all: keep every video")
+    ap.add_argument("--zips", help="folder that already holds Labels.zip and videos_partN.zip; files found there are not downloaded")
     ap.add_argument("--keep-zips", action="store_true")
     a = ap.parse_args(); root = Path(a.root); zips = root / "zips"; zips.mkdir(parents=True, exist_ok=True)
     if not (root / "Labels" / "Spatial" / "images").exists():
-        z = zips / "Labels.zip"
-        if not download("Labels.zip", z):
-            sys.exit("download of Labels.zip failed")
+        z, mine = fetch("Labels.zip", zips, a.zips)
+        if z is None:
+            sys.exit("Labels.zip is missing and its download failed")
         extract_labels(z, root)
-        if not a.keep_zips:
+        if mine and not a.keep_zips:
             z.unlink()
     if a.videos == "none":
         return
@@ -67,12 +75,14 @@ def main():
     if a.videos == "eval":
         sp = root / "meta" / "spatial"
         keep = set(json.load(open(sp / "testing.json"))) | set(json.load(open(sp / "validation.json")))
+        if all((root / "videos" / v).exists() for v in keep):
+            print("validation and test videos already present"); return
     for name in PARTS:
-        z = zips / name
-        if not download(name, z):
-            print("download failed:", name); continue
+        z, mine = fetch(name, zips, a.zips)
+        if z is None:
+            print("missing:", name); continue
         print(name, "videos extracted:", extract_videos(z, root, keep), flush=True)
-        if not a.keep_zips:
+        if mine and not a.keep_zips:
             z.unlink()
 
 

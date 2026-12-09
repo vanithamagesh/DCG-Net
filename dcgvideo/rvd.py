@@ -32,11 +32,15 @@ class RVD:
     def __init__(self, root):
         self.root = Path(root)
         meta = self.root / "meta"
-        if (meta / "spatial").exists():
+        if (meta / "spatial" / "testing.json").exists():
             spatial, temporal, info = meta / "spatial", meta / "temporal", meta / "video_information"
+            self.labels = self.root / "Labels"
         else:
-            labels = self.root / "Labels"
-            spatial, temporal, info = labels / "Spatial" / "metadata", labels / "Temporal", labels / "video_information"
+            found = [q for q in self.root.rglob("testing.json") if q.parent.name == "metadata" and q.parent.parent.name == "Spatial"]
+            if not found:
+                raise FileNotFoundError(f"no RVD labels under {self.root}: expected a folder Labels/Spatial/metadata with testing.json")
+            self.labels = found[0].parent.parent.parent
+            spatial, temporal, info = self.labels / "Spatial" / "metadata", self.labels / "Temporal", self.labels / "video_information"
         self.splits = {s: json.load(open(spatial / f"{s}.json")) for s in SPLITS}
         self.svp = {k.split(".")[0]: v for k, v in json.load(open(temporal / "SVP_Classification" / "SVP_classification.json")).items()}
         self.hospital = json.load(open(info / "hospital.json"))
@@ -44,7 +48,7 @@ class RVD:
         self.disease = json.load(open(info / "disease.json"))
         loc = temporal / "Temporal_Localization" / "Temporal_localization.json"
         self.n_frames = {k.split(".")[0]: v["Num_frames"] for k, v in json.load(open(loc)).items()} if loc.exists() else {}
-        self._videos = {p.stem: p for p in self.root.rglob("*.avi")}
+        self._videos = {q.stem: q for q in self.root.rglob("*.avi")}
 
     def videos(self, split):
         return [v.split(".")[0] for v in self.splits[split]]
@@ -55,8 +59,8 @@ class RVD:
             for img, ann in frames.items():
                 name = Path(img).name
                 out.append(Keyframe(v.split(".")[0], int(Path(img).stem.split("_")[1]),
-                                    str(self.root / "Labels" / "Spatial" / "images" / name),
-                                    str(self.root / "Labels" / "Spatial" / "masks" / "Binary" / Path(ann["binary_mask"]).name)))
+                                    str(self.labels / "Spatial" / "images" / name),
+                                    str(self.labels / "Spatial" / "masks" / "Binary" / Path(ann["binary_mask"]).name)))
         return sorted(out, key=lambda k: (k.video, k.frame))
 
     def video_path(self, video):
