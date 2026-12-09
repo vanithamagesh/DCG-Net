@@ -127,7 +127,7 @@ def fig_example(a, plt):
         axi.set_title(title); axi.set_xticks([]); axi.set_yticks([]); axi.grid(False)
         for sp in axi.spines.values():
             sp.set_visible(False)
-    ax[1, 2].text(0.5, -0.06, "black: correct vessel   orange: false positive   blue: missed vessel", transform=ax[1, 2].transAxes, ha="center", va="top", fontsize=8, color=INK2)
+    fig.text(0.5, 0.075, "Panel (f): black, correct vessel; orange, false positive; blue, missed vessel; grey, outside the scored region", ha="center", va="top", fontsize=8, color=INK2)
     fig.savefig(Path(a.out) / "fig_example.png"); plt.close(fig)
 
 
