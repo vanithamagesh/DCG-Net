@@ -26,14 +26,19 @@ class RVD:
     def __init__(self, root):
         self.root = Path(root)
         meta = self.root / "meta"
-        self.splits = {s: json.load(open(meta / "spatial" / f"{s}.json")) for s in SPLITS}
-        self.svp = {k.split(".")[0]: v for k, v in json.load(open(meta / "temporal" / "SVP_Classification" / "SVP_classification.json")).items()}
-        info = meta / "video_information"
+        if (meta / "spatial").exists():
+            spatial, temporal, info = meta / "spatial", meta / "temporal", meta / "video_information"
+        else:
+            labels = self.root / "Labels"
+            spatial, temporal, info = labels / "Spatial" / "metadata", labels / "Temporal", labels / "video_information"
+        self.splits = {s: json.load(open(spatial / f"{s}.json")) for s in SPLITS}
+        self.svp = {k.split(".")[0]: v for k, v in json.load(open(temporal / "SVP_Classification" / "SVP_classification.json")).items()}
         self.hospital = json.load(open(info / "hospital.json"))
         self.device = json.load(open(info / "device.json"))
         self.disease = json.load(open(info / "disease.json"))
-        loc = meta / "temporal" / "Temporal_Localization" / "Temporal_localization.json"
+        loc = temporal / "Temporal_Localization" / "Temporal_localization.json"
         self.n_frames = {k.split(".")[0]: v["Num_frames"] for k, v in json.load(open(loc)).items()} if loc.exists() else {}
+        self._videos = {p.stem: p for p in self.root.rglob("*.avi")}
 
     def videos(self, split):
         return [v.split(".")[0] for v in self.splits[split]]
@@ -49,7 +54,8 @@ class RVD:
         return sorted(out, key=lambda k: (k.video, k.frame))
 
     def video_path(self, video):
-        return str(self.root / "videos" / f"{video}.avi")
+        p = self._videos.get(video)
+        return str(p) if p is not None else str(self.root / "videos" / f"{video}.avi")
 
     def case(self, kf, max_side=512, compact=True):
         im = np.asarray(Image.open(kf.image).convert("RGB"))
