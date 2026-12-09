@@ -1,0 +1,157 @@
+{
+  "videos": 32,
+  "videos_with_segmentation": 32,
+  "dice": {
+    "single": 0.6403045416701679,
+    "stabilized": 0.49358192670776624,
+    "fused": 0.6165400599038373,
+    "fused_vs_single_better_fraction": 0.15625,
+    "fused_vs_single_wilcoxon_p": 6.94685526992658e-05,
+    "fused_vs_stabilized_better_fraction": 0.90625,
+    "fused_vs_stabilized_wilcoxon_p": 1.577542564418466e-06
+  },
+  "cldice": {
+    "single": 0.6759632704845973,
+    "stabilized": 0.47830624995229504,
+    "fused": 0.6416018844611742,
+    "fused_vs_single_better_fraction": 0.09375,
+    "fused_vs_single_wilcoxon_p": 1.1354572659168627e-05,
+    "fused_vs_stabilized_better_fraction": 0.9375,
+    "fused_vs_stabilized_wilcoxon_p": 1.4301944151301738e-06
+  },
+  "ap": {
+    "single": 0.7045488051171815,
+    "stabilized": 0.5279226757309261,
+    "fused": 0.6735006594180548,
+    "fused_vs_single_better_fraction": 0.09375,
+    "fused_vs_single_wilcoxon_p": 2.4959444999694824e-07,
+    "fused_vs_stabilized_better_fraction": 0.96875,
+    "fused_vs_stabilized_wilcoxon_p": 1.1741945398998534e-06
+  },
+  "auc": {
+    "single": 0.9600775418676224,
+    "stabilized": 0.9292315294833806,
+    "fused": 0.956508516253393,
+    "fused_vs_single_better_fraction": 0.1875,
+    "fused_vs_single_wilcoxon_p": 0.00043344777077436447,
+    "fused_vs_stabilized_better_fraction": 0.96875,
+    "fused_vs_stabilized_wilcoxon_p": 1.1741945398998534e-06
+  },
+  "ece": {
+    "single": 0.017705355425734422,
+    "stabilized": 0.015462131132454426,
+    "fused": 0.014547583806698077,
+    "fused_vs_single_better_fraction": 0.8125,
+    "fused_vs_single_wilcoxon_p": 2.2688880562782288e-05,
+    "fused_vs_stabilized_better_fraction": 0.40625,
+    "fused_vs_stabilized_wilcoxon_p": 0.30819330922944466
+  },
+  "brier": {
+    "single": 0.02877124389502452,
+    "stabilized": 0.03437098346725715,
+    "fused": 0.028832405249653976,
+    "fused_vs_single_better_fraction": 0.6875,
+    "fused_vs_single_wilcoxon_p": 0.39995870366692543,
+    "fused_vs_stabilized_better_fraction": 0.875,
+    "fused_vs_stabilized_wilcoxon_p": 2.5615194736307725e-06
+  },
+  "label_transfer_without_reference": {
+    "videos": 31,
+    "dice": {
+      "single": 0.6409922679202765,
+      "none": 0.2412787953895884,
+      "ecc": 0.42272923428840187,
+      "smc": 0.5993305251965625,
+      "smc_vs_ecc_wilcoxon_p": 2.7939677238464355e-09,
+      "smc_better_than_ecc_fraction": 0.967741935483871
+    },
+    "cldice": {
+      "single": 0.6753904344640237,
+      "none": 0.202907446119288,
+      "ecc": 0.3947889091178968,
+      "smc": 0.6185750469569354,
+      "smc_vs_ecc_wilcoxon_p": 1.862645149230957e-09,
+      "smc_better_than_ecc_fraction": 0.967741935483871
+    },
+    "ap": {
+      "single": 0.7050804102207165,
+      "none": 0.24626470404833176,
+      "ecc": 0.44247735077574324,
+      "smc": 0.646520904686916,
+      "smc_vs_ecc_wilcoxon_p": 9.313225746154785e-10,
+      "smc_better_than_ecc_fraction": 1.0
+    },
+    "auc": {
+      "single": 0.9598343397031779,
+      "none": 0.8322026323148473,
+      "ecc": 0.8954317835847082,
+      "smc": 0.9414568108124952,
+      "smc_vs_ecc_wilcoxon_p": 9.313225746154785e-10,
+      "smc_better_than_ecc_fraction": 1.0
+    }
+  },
+  "err_auroc_temporal": 0.9207953942391641,
+  "err_auroc_epistemic": 0.934348870913003,
+  "err_auroc_variance_single": 0.9294107986212892,
+  "svp": {
+    "videos": 32,
+    "present": 13,
+    "unsupervised_feature_auroc": {
+      "log_peak_median": {
+        "auroc": 0.6538461538461539,
+        "ci95": [
+          0.44128588516746414,
+          0.8470588235294118
+        ]
+      },
+      "log_peak_iqr": {
+        "auroc": 0.6740890688259109,
+        "ci95": [
+          0.46466832187420426,
+          0.8658157631841842
+        ]
+      },
+      "frac_significant": {
+        "auroc": 0.7085020242914981,
+        "ci95": [
+          0.5526178728070175,
+          0.8571428571428572
+        ]
+      },
+      "amp_median": {
+        "auroc": 0.4412955465587045,
+        "ci95": [
+          0.2388322368421053,
+          0.6547619047619048
+        ]
+      },
+      "amp_iqr": {
+        "auroc": 0.4676113360323887,
+        "ci95": [
+          0.2627792207792208,
+          0.6792708333333327
+        ]
+      },
+      "valid_frac": {
+        "auroc": 0.5404858299595142,
+        "ci95": [
+          0.4250986842105263,
+          0.65
+        ]
+      }
+    },
+    "cv_auroc": 0.5,
+    "cv_auroc_95ci": [
+      0.2550567595459237,
+      0.7458382936507937
+    ],
+    "cv_accuracy": 0.625,
+    "cv_brier": 0.2555038729862269,
+    "folds": 5
+  },
+  "registration": {
+    "fused_frame_fraction": 0.9634488188673427,
+    "median_cost": 0.7534295916557312,
+    "seconds_per_video": 116.6875
+  }
+}

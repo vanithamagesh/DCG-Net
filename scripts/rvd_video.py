@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import dcgnet as D
 import dcgvideo as V
 from dcgnet.uq import brier_score, error_detection_auroc, expected_calibration_error
-from dcgvideo.io import read_frames, read_mask, video_fps
+from dcgvideo.io import read_frames, read_mask, video_fps, video_length
 from dcgvideo.metrics import cldice, dice
 from dcgvideo.rvd import RVD
 from dcgvideo.stabilize import ecc_stabilize, fuse_with_transforms
@@ -57,18 +57,21 @@ def run(a, rvd, device):
         if v in finished():
             continue
         t0 = time.time(); kf = kf_by[v][0]; path = rvd.video_path(v); fps = video_fps(path)
-        frames = read_frames(path, max_frames=a.frames, stride=a.stride, max_side=a.max_side, start=kf.frame)
-        mask = read_mask(kf.mask, shape=frames[0].shape[:2])
+        after = (max(video_length(path) - kf.frame, 1) + a.stride - 1) // a.stride
+        ref = 0 if after >= a.frames else min(a.frames - after, kf.frame // a.stride)
+        frames = read_frames(path, max_frames=a.frames, stride=a.stride, max_side=a.max_side, start=kf.frame - ref * a.stride)
+        ref = min(ref, len(frames) - 1)
+        mask = read_mask(kf.mask, shape=frames[ref].shape[:2])
         cfg = V.SMCConfig(n_particles=a.particles, fps=fps / a.stride, device="cpu", seed=0)
         cache.clear()
-        res = V.VideoSMC(pred, cfg).run(frames, ref_idx=0)
+        res = V.VideoSMC(pred, cfg).run(frames, ref_idx=ref)
         valid = [D.fov_from_image(f) for f in frames]
         probs = [cache[id(f)][0] for f in frames]; vars_ = [cache[id(f)][1] for f in frames]
-        A_ecc, ecc_ok = ecc_stabilize(frames, 0, valid)
-        stab = fuse_with_transforms(probs, vars_, valid, A_ecc, res["quality"], 0, cfg.anchor_weight, cfg.pooling)
-        fov = D.fov_from_image(frames[0]); fr = res["fused_ref"]; vv = fov & fr["covered"] & stab["covered"]
+        A_ecc, ecc_ok = ecc_stabilize(frames, ref, valid)
+        stab = fuse_with_transforms(probs, vars_, valid, A_ecc, res["quality"], ref, cfg.anchor_weight, cfg.pooling)
+        fov = D.fov_from_image(frames[ref]); fr = res["fused_ref"]; vv = fov & fr["covered"] & stab["covered"]
         row = {"video": v, "svp": rvd.svp.get(v), "hospital": rvd.hospital.get(v), "device": rvd.device.get(v),
-               "keyframe": kf.frame, "frames": len(frames), "fps": fps, "stride": a.stride,
+               "keyframe": kf.frame, "ref_index": ref, "frames": len(frames), "fps": fps, "stride": a.stride,
                "fused_frames": int(res["fused"].sum()), "rescued_frames": int(res["rescued"].sum()),
                "median_cost": float(np.nanmedian(res["cost"])) if np.isfinite(res["cost"]).any() else float("nan"),
                "n_profiles": int(res["n_profiles"]), "threshold": thr}
@@ -76,8 +79,8 @@ def run(a, rvd, device):
         row["fused"] = seg_metrics(fr["prob"], mask, vv, thr)
         row["stabilized"] = seg_metrics(stab["prob"], mask, vv, thr)
         row["ecc_converged"] = float(ecc_ok.mean())
-        q_smc = np.asarray(res["quality"], float) * res["fused"]; q_smc[0] = 0
-        q_all = np.asarray(res["quality"], float).copy(); q_all[0] = 0
+        q_smc = np.asarray(res["quality"], float) * res["fused"]; q_smc[ref] = 0
+        q_all = np.asarray(res["quality"], float).copy(); q_all[ref] = 0
         eye = np.tile(np.array([[1.0, 0, 0], [0, 1.0, 0]]), (len(frames), 1, 1))
         loo = {"smc": fuse_with_transforms(probs, vars_, valid, res["A"], q_smc, -1, 1.0, cfg.pooling),
                "ecc": fuse_with_transforms(probs, vars_, valid, A_ecc, q_all, -1, 1.0, cfg.pooling),
