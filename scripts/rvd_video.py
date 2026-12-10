@@ -46,7 +46,10 @@ def run(a, rvd, device):
         r = base_pred(frame); cache[id(frame)] = (r["mean"], r["var"]); return r
     out = Path(a.out); (out / "series").mkdir(parents=True, exist_ok=True)
     finished = lambda: {json.loads(l)["video"] for l in open(out / "results.jsonl")} if (out / "results.jsonl").exists() else set()
-    vids = [v for v in rvd.videos(a.split) if Path(rvd.video_path(v)).exists()][: a.limit]
+    now = time.time()
+    vids = [v for v in rvd.videos(a.split) if Path(rvd.video_path(v)).exists() and now - Path(rvd.video_path(v)).stat().st_mtime >= a.min_age][: a.limit]
+    if a.shard:
+        k, n = map(int, a.shard.split("/")); vids = vids[k::n]
     if a.reverse:
         vids = vids[::-1]
     print(f"{len(vids)} {a.split} videos available, {len(finished())} already done", flush=True)
@@ -65,34 +68,35 @@ def run(a, rvd, device):
         cfg = V.SMCConfig(n_particles=a.particles, fps=fps / a.stride, device="cpu", seed=0)
         cache.clear()
         res = V.VideoSMC(pred, cfg).run(frames, ref_idx=ref)
-        valid = [D.fov_from_image(f) for f in frames]
-        probs = [cache[id(f)][0] for f in frames]; vars_ = [cache[id(f)][1] for f in frames]
-        A_ecc, ecc_ok = ecc_stabilize(frames, ref, valid)
-        stab = fuse_with_transforms(probs, vars_, valid, A_ecc, res["quality"], ref, cfg.anchor_weight, cfg.pooling)
-        fov = D.fov_from_image(frames[ref]); fr = res["fused_ref"]; vv = fov & fr["covered"] & stab["covered"]
         row = {"video": v, "svp": rvd.svp.get(v), "hospital": rvd.hospital.get(v), "device": rvd.device.get(v),
                "keyframe": kf.frame, "ref_index": ref, "frames": len(frames), "fps": fps, "stride": a.stride,
                "fused_frames": int(res["fused"].sum()), "rescued_frames": int(res["rescued"].sum()),
                "median_cost": float(np.nanmedian(res["cost"])) if np.isfinite(res["cost"]).any() else float("nan"),
-               "n_profiles": int(res["n_profiles"]), "threshold": thr}
-        row["single"] = seg_metrics(res["ref_prob"], mask, vv, thr)
-        row["fused"] = seg_metrics(fr["prob"], mask, vv, thr)
-        row["stabilized"] = seg_metrics(stab["prob"], mask, vv, thr)
-        row["ecc_converged"] = float(ecc_ok.mean())
-        q_smc = np.asarray(res["quality"], float) * res["fused"]; q_smc[ref] = 0
-        q_all = np.asarray(res["quality"], float).copy(); q_all[ref] = 0
-        eye = np.tile(np.array([[1.0, 0, 0], [0, 1.0, 0]]), (len(frames), 1, 1))
-        loo = {"smc": fuse_with_transforms(probs, vars_, valid, res["A"], q_smc, -1, 1.0, cfg.pooling),
-               "ecc": fuse_with_transforms(probs, vars_, valid, A_ecc, q_all, -1, 1.0, cfg.pooling),
-               "none": fuse_with_transforms(probs, vars_, valid, eye, q_all, -1, 1.0, cfg.pooling)}
-        v3 = fov & loo["smc"]["covered"] & loo["ecc"]["covered"] & loo["none"]["covered"]
-        row["transfer"] = {k: seg_metrics(x["prob"], mask, v3, thr) for k, x in loo.items()}
-        row["transfer"]["single"] = seg_metrics(res["ref_prob"], mask, v3, thr)
-        if row["fused"]:
-            y = mask[vv]; pf = fr["prob"][vv]; ps = res["ref_prob"][vv]
-            row["fused"]["err_auroc_temporal"] = error_detection_auroc(fr["temporal"][vv], pf, y, thr)
-            row["fused"]["err_auroc_epistemic"] = error_detection_auroc(fr["epistemic"][vv], pf, y, thr)
-            row["single"]["err_auroc_variance"] = error_detection_auroc(res["ref_var"][vv], ps, y, thr)
+               "n_profiles": int(res["n_profiles"]), "threshold": thr, "single": {}, "fused": {}, "stabilized": {}}
+        if not a.fast:
+            valid = [D.fov_from_image(f) for f in frames]
+            probs = [cache[id(f)][0] for f in frames]; vars_ = [cache[id(f)][1] for f in frames]
+            A_ecc, ecc_ok = ecc_stabilize(frames, ref, valid)
+            stab = fuse_with_transforms(probs, vars_, valid, A_ecc, res["quality"], ref, cfg.anchor_weight, cfg.pooling)
+            fov = D.fov_from_image(frames[ref]); fr = res["fused_ref"]; vv = fov & fr["covered"] & stab["covered"]
+            row["single"] = seg_metrics(res["ref_prob"], mask, vv, thr)
+            row["fused"] = seg_metrics(fr["prob"], mask, vv, thr)
+            row["stabilized"] = seg_metrics(stab["prob"], mask, vv, thr)
+            row["ecc_converged"] = float(ecc_ok.mean())
+            q_smc = np.asarray(res["quality"], float) * res["fused"]; q_smc[ref] = 0
+            q_all = np.asarray(res["quality"], float).copy(); q_all[ref] = 0
+            eye = np.tile(np.array([[1.0, 0, 0], [0, 1.0, 0]]), (len(frames), 1, 1))
+            loo = {"smc": fuse_with_transforms(probs, vars_, valid, res["A"], q_smc, -1, 1.0, cfg.pooling),
+                   "ecc": fuse_with_transforms(probs, vars_, valid, A_ecc, q_all, -1, 1.0, cfg.pooling),
+                   "none": fuse_with_transforms(probs, vars_, valid, eye, q_all, -1, 1.0, cfg.pooling)}
+            v3 = fov & loo["smc"]["covered"] & loo["ecc"]["covered"] & loo["none"]["covered"]
+            row["transfer"] = {k: seg_metrics(x["prob"], mask, v3, thr) for k, x in loo.items()}
+            row["transfer"]["single"] = seg_metrics(res["ref_prob"], mask, v3, thr)
+            if row["fused"]:
+                y = mask[vv]; pf = fr["prob"][vv]; ps = res["ref_prob"][vv]
+                row["fused"]["err_auroc_temporal"] = error_detection_auroc(fr["temporal"][vv], pf, y, thr)
+                row["fused"]["err_auroc_epistemic"] = error_detection_auroc(fr["epistemic"][vv], pf, y, thr)
+                row["single"]["err_auroc_variance"] = error_detection_auroc(res["ref_var"][vv], ps, y, thr)
         svp = analyse_draws(res["widths"], fps / a.stride, n_perm=a.perm, seed=0)
         row["svp_features"] = dict(zip(FEATURES, map(float, svp["features"])))
         row["svp_freq_hz"] = svp["freq"]; row["seconds"] = round(time.time() - t0, 1)
@@ -187,7 +191,7 @@ def main():
     ap.add_argument("--weights"); ap.add_argument("--threshold", type=float); ap.add_argument("--p-drop", type=float, default=0.1)
     ap.add_argument("--split", default="testing"); ap.add_argument("--frames", type=int, default=64); ap.add_argument("--stride", type=int, default=3)
     ap.add_argument("--max-side", type=int, default=384); ap.add_argument("--mc", type=int, default=3); ap.add_argument("--particles", type=int, default=256)
-    ap.add_argument("--perm", type=int, default=100); ap.add_argument("--limit", type=int); ap.add_argument("--reverse", action="store_true"); ap.add_argument("--fit-on"); ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--perm", type=int, default=100); ap.add_argument("--limit", type=int); ap.add_argument("--reverse", action="store_true"); ap.add_argument("--fit-on"); ap.add_argument("--threads", type=int, default=4); ap.add_argument("--fast", action="store_true"); ap.add_argument("--shard"); ap.add_argument("--min-age", type=float, default=0)
     a = ap.parse_args(); torch.set_num_threads(a.threads); warnings.filterwarnings("ignore", category=RuntimeWarning)
     if a.cmd == "run":
         run(a, RVD(a.root), "cuda" if torch.cuda.is_available() else "cpu")
