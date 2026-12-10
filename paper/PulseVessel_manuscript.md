@@ -261,7 +261,7 @@ Table: **Table 4.** Binary vessel segmentation on the RVD test set (%). Publishe
 
 ![**Figure 6.** The 236 test keyframes. (a) Reliability diagram. (b) Error rate among the retained pixels when the most uncertain are set aside (Equation 20). (c) Detected fraction of vessel pixels by local vessel width. (d) Mean mutual information by vessel width.](../results/rvd/figures/fig_keyframe_uncertainty.png){width=6.0in}
 
-**Resolution.** At 512 pixels the thinnest annotated vessels are about one pixel wide, and on the validation keyframes no decision threshold raised mIoU above 70.9%. Training at a higher resolution helped only a little. Three runs at 1,024 pixels on a GPU reached 70.05, 70.04 and 70.04% mIoU on the test keyframes, with a vessel F1 of 60.2%, an AUC of 0.952 and a clDice of 0.597 (Table 4). The gain over the 512-pixel model is 0.44 mIoU points, and the three runs differ by 0.01 points. Resolution is therefore not what limits this network on RVD. The video experiments below use the 512-pixel model.
+**Resolution.** At 512 pixels the thinnest annotated vessels are about one pixel wide, and on the validation keyframes no decision threshold raised mIoU above 70.9%. Training at a higher resolution helped only a little. Three runs at 1,024 pixels on a GPU reached 70.05, 70.04 and 70.04% mIoU on the test keyframes, with a vessel F1 of 60.2% (95% CI 58.9 to 61.3 in the first run), an AUC of 0.952, a clDice of 0.597 and an expected calibration error of 0.021 (Table 4). The gain over the 512-pixel model is 0.44 mIoU points, and the three runs differ by 0.01 points. Resolution is therefore not what limits this network on RVD. The video experiments below use the 512-pixel model.
 
 ## 5.3 Registration and fusion on the RVD test videos
 
