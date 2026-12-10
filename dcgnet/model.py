@@ -75,9 +75,31 @@ def count_parameters(m):
     return sum(p.numel() for p in m.parameters() if p.requires_grad)
 
 
+class PretrainedSeg(nn.Module):
+    def __init__(self, arch, in_channels=5, p_drop=0.0, pretrained=True):
+        super().__init__()
+        import segmentation_models_pytorch as smp
+        decoder, encoder = arch.split(":", 1)
+        self.arch, self.p_drop = arch, float(p_drop)
+        self.net = getattr(smp, decoder)(encoder_name=encoder, encoder_weights="imagenet" if pretrained else None, in_channels=in_channels, classes=1)
+        self.net.segmentation_head = nn.Sequential(nn.Dropout2d(self.p_drop) if self.p_drop > 0 else nn.Identity(), self.net.segmentation_head)
+
+    def forward(self, x):
+        H, W = x.shape[-2:]; ph, pw = (-H) % 32, (-W) % 32
+        x = F.pad(x, (0, pw, 0, ph), mode="reflect")
+        return {"logits": self.net(x)[..., :H, :W]}
+
+
+def build_model(cfg, p_drop=None, pretrained=True):
+    p = cfg.get("p_drop", 0.0) if p_drop is None else p_drop
+    arch = cfg.get("arch") or "dcgnet"
+    if arch == "dcgnet":
+        return DCGNet(cfg.get("width", 32), p_drop=p)
+    return PretrainedSeg(arch, p_drop=p, pretrained=pretrained)
+
+
 def load_checkpoint(path, device="cpu", p_drop=None):
     ck = torch.load(path, map_location="cpu", weights_only=False)
-    cfg = ck.get("cfg", {})
-    m = DCGNet(cfg.get("width", 32), p_drop=cfg.get("p_drop", 0.0) if p_drop is None else p_drop)
+    m = build_model(ck.get("cfg", {}), p_drop, pretrained=False)
     m.load_state_dict(ck["model"])
     return m.to(device).eval(), float(ck.get("threshold", 0.5))
