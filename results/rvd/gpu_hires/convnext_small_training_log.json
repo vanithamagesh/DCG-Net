@@ -51,5 +51,22 @@
  "minutes": 40.6,
  "selected_step": 5000,
  "selected_validation_f1": 63.24,
- "selected_threshold": 0.42
+ "selected_threshold": 0.42,
+ "repeat_run": {
+  "note": "second training of the same configuration after a Colab disconnect",
+  "validation_f1_percent_every_1000_steps": [
+   62.34,
+   62.85,
+   63.04,
+   63.21,
+   63.28,
+   63.26,
+   63.18,
+   63.09
+  ],
+  "selected_step": 5000,
+  "selected_validation_f1": 63.28,
+  "selected_threshold": 0.4,
+  "minutes": 40.7
+ }
 }
