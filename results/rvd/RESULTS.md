@@ -11,6 +11,7 @@ All numbers are measured on the official RVD split with the code in this reposit
 | Fine-tuned on RVD, flip averaging | 69.60 | 80.48 | 78.92 |
 | Fine-tuned on RVD at 1,024 px on a GPU, mean of three runs (`gpu_hires/keyframes_hires_tta_table.json`) | 70.04 | 80.91 | 79.34 |
 | Ensemble of the three 1,024 px runs | 70.06 | 80.93 | 79.36 |
+| U-Net with pretrained ConvNeXt-Small encoder (53.6 M), same protocol, 1,024 px (`gpu_hires/convnext_small_test_table.json`) | 70.22 | 81.06 | 79.51 |
 | Fine-tuned on RVD, 8 Monte Carlo dropout passes | 69.50 | 80.63 | 78.83 |
 | Best published (Mask2Former Swin-L) | 74.09 | 78.70 | 80.63 |
 

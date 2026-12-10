@@ -136,7 +136,7 @@ def map_gallery(a, plt):
         for j, (im, cmap, vmax) in enumerate([(z["image"], None, None), (y, "gray_r", 1), (np.where(v, p, 0), "Blues", 1), (np.where(v, u, 0), "Oranges", np.percentile(u[v], 99.5)), (err, None, None)]):
             ax[i, j].imshow(im, cmap=cmap, vmin=None if cmap is None else 0, vmax=vmax, interpolation="nearest"); bare(ax[i, j])
         ax[i, 0].set_ylabel(f"Clinic {clinic}\nDice {d:.2f}", fontsize=8.5, color=INK)
-    for j, title in enumerate(["(a) Keyframe", "(b) Annotation", "(c) Fused probability", "(d) Temporal uncertainty", "(e) Errors"]):
+    for j, title in enumerate(["(a) Keyframe", "(b) Annotation", "(c) Fused probability", "(d) Uncertainty", "(e) Errors"]):
         ax[0, j].set_title(title, fontsize=9)
     fig.text(0.5, 0.085, "Column (e): black, correct vessel; orange, false positive; blue, missed vessel; grey, outside the scored region", ha="center", va="top", fontsize=8, color=INK2)
     fig.savefig(Path(a.out) / "fig_map_gallery.png"); plt.close(fig)
@@ -145,11 +145,11 @@ def map_gallery(a, plt):
 def svp_gallery(a, plt):
     import rvd_svp_profiles as m
     from dcgvideo.svp.spectral import band_peak
-    fig = plt.figure(figsize=(9.6, 6.3)); outer = fig.add_gridspec(2, 3, left=0.03, right=0.985, top=0.9, bottom=0.09, wspace=0.16, hspace=0.42)
+    fig = plt.figure(figsize=(9.6, 5.6)); outer = fig.add_gridspec(2, 3, left=0.02, right=0.985, top=0.93, bottom=0.1, wspace=0.2, hspace=0.5)
     for n, (label, video) in enumerate(SVP_VIDEOS):
         z = pipeline_cache(a, video); fps = float(z["fps"]); cx, cy, r = z["disc"][:3]; H, W = z["mask"].shape
         Wm = np.asarray(z["widths_mean"], float); ok = np.nonzero(np.isfinite(Wm).mean(0) >= 0.8)[0]; Wc = m.clean_columns(Wm.copy()); sc = m.scores(Wm.copy(), fps)
-        inner = outer[n // 3, n % 3].subgridspec(1, 2, width_ratios=[0.8, 1.2], wspace=0.28)
+        inner = outer[n // 3, n % 3].subgridspec(1, 2, width_ratios=[0.85, 1.15], wspace=0.34)
         a0 = fig.add_subplot(inner[0, 0]); a1 = fig.add_subplot(inner[0, 1])
         hw = 1.8 * r; a0.imshow(z["image"], interpolation="bilinear"); a0.set_xlim(max(cx - hw, 0), min(cx + hw, W)); a0.set_ylim(min(cy + hw, H), max(cy - hw, 0)); bare(a0)
         pts = z["points"]; a0.scatter(pts[:, 0], pts[:, 1], s=4, color=AQUA, linewidths=0, zorder=4)
@@ -158,10 +158,10 @@ def svp_gallery(a, plt):
             peaks = np.array([band_peak(Wc[:, k], fps)[0] for k in range(Wc.shape[1])]); k = int(np.argmax(peaks)); w = Wc[:, k]
             a0.scatter([pts[ok[k], 0]], [pts[ok[k], 1]], s=55, facecolor="none", edgecolor=YELLOW, linewidth=1.8, zorder=5)
             a1.plot(np.arange(len(w)) / fps, w, color=color, lw=1.6)
-        a1.set_xlabel("Time (s)", fontsize=7.5); a1.tick_params(labelsize=7); a1.set_ylabel("Width (px)", fontsize=7.5)
+        a1.set_xlabel("Time (s)", fontsize=7.5); a1.tick_params(labelsize=7)
         flag = sc["profile_peak_fap"] >= a.svp_threshold if np.isfinite(sc["profile_peak_fap"]) else False
-        a1.set_title(f"score {sc['profile_peak_fap']:.1f}, {'flagged' if flag else 'not flagged'}", fontsize=8, fontweight="normal")
-        a0.set_title(f"({'abcdef'[n]}) SVP {'present' if label else 'absent'}", fontsize=8.6)
+        a1.set_title(f"Width (px), score {sc['profile_peak_fap']:.1f}", fontsize=8, fontweight="normal")
+        a0.set_title(f"({'abcdef'[n]}) SVP {'present' if label else 'absent'}", fontsize=8.4); a0.set_anchor("C")
     fig.savefig(Path(a.out) / "fig_svp_gallery.png"); plt.close(fig)
 
 
