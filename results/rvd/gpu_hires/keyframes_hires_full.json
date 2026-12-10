@@ -112,5 +112,43 @@
    "R": 0.5556200251703904,
    "S": 0.599261171419725
   }
+ },
+ "ensemble_of_3": {
+  "sensitivity": 0.6347,
+  "specificity": 0.9763,
+  "accuracy": 0.96,
+  "auc": 0.9526,
+  "pr_auc": 0.6418,
+  "f1": 0.6023,
+  "iou": 0.431,
+  "thin_recall": 0.4126,
+  "threshold": 0.42,
+  "checkpoint_threshold": null,
+  "mode": "tta",
+  "max_side": 1024,
+  "images": 236,
+  "cldice": 0.5974,
+  "ece": 0.0204,
+  "brier": 0.0297,
+  "f1_95ci_video_bootstrap": [
+   0.5897111024955392,
+   0.6136140973579491
+  ],
+  "seconds": 1194.0,
+  "rvd_protocol_full_resolution": {
+   "mIoU": 70.06101506087879,
+   "mAcc": 80.92558089894251,
+   "mFscore": 79.35661987123261,
+   "vessel_IoU": 43.07213505677185,
+   "vessel_F1": 60.210375751617285,
+   "vessel_recall": 63.54225737041273,
+   "vessel_precision": 57.21050394377309
+  },
+  "f1_by_hospital": {
+   "P": 0.6173862951928729,
+   "Q": 0.5845490875088077,
+   "R": 0.5564156468126957,
+   "S": 0.5997480534654088
+  }
  }
 }

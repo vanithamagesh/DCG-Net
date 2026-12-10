@@ -262,6 +262,7 @@ Table: **Table 4.** Binary vessel segmentation on the RVD test set (%). Publishe
 | PulseVessel-Net, CHASE_DB1 only | Residual encoder-decoder | 5.9 | 66.70 | 77.21 | 76.03 |
 | PulseVessel-Net, fine-tuned on RVD (512 px) | Residual encoder-decoder | 5.9 | 69.60 | 80.48 | 78.92 |
 | PulseVessel-Net, fine-tuned on RVD (1,024 px, three runs) | Residual encoder-decoder | 5.9 | 70.04 | 80.91 | 79.34 |
+| PulseVessel-Net, ensemble of the three runs | Residual encoder-decoder | 17.7 | 70.06 | 80.93 | 79.36 |
 
 **Variation between images.** Per keyframe, F1 had a median of 59.0% and ranged from 46.9% at the 10th percentile to 69.5% at the 90th (Figure 3). It was higher in images with a larger annotated vessel area (rank correlation 0.39, p < 10⁻⁹). False positives lie mostly along the edges of detected vessels, and the misses are fine branches.
 
@@ -273,7 +274,7 @@ Table: **Table 4.** Binary vessel segmentation on the RVD test set (%). Publishe
 
 ![**Figure 4.** The 236 test keyframes. (a) Reliability diagram. (b) Error rate among the retained pixels when the most uncertain are set aside (Equation 20). (c) Detected fraction of vessel pixels by local vessel width. (d) Mean mutual information by vessel width.](../results/rvd/figures/fig_keyframe_uncertainty.png){width=6.0in}
 
-**Resolution.** At 512 pixels the thinnest annotated vessels are about one pixel wide, and on the validation keyframes no decision threshold raised mIoU above 70.9%. Training at a higher resolution helped only a little. Three runs at 1,024 pixels on a GPU reached 70.05, 70.04 and 70.04% mIoU on the test keyframes, with a vessel F1 of 60.2% (95% CI 58.9 to 61.3 in the first run), an AUC of 0.952, a clDice of 0.597 and an expected calibration error of 0.021 (Table 4). The gain over the 512-pixel model is 0.44 mIoU points, and the three runs differ by less than 0.01 points. Resolution is therefore not what limits this network on RVD. The video experiments below use the 512-pixel model.
+**Resolution.** At 512 pixels the thinnest annotated vessels are about one pixel wide, and on the validation keyframes no decision threshold raised mIoU above 70.9%. Training at a higher resolution helped only a little. Three runs at 1,024 pixels on a GPU reached 70.05, 70.04 and 70.04% mIoU on the test keyframes, with a vessel F1 of 60.2% (95% CI 58.9 to 61.3 in the first run), an AUC of 0.952, a clDice of 0.597 and an expected calibration error of 0.021 (Table 4). The gain over the 512-pixel model is 0.44 mIoU points, and the three runs differ by less than 0.01 points. Averaging the three networks changed little (70.06% mIoU). Resolution is therefore not what limits this network on RVD. The video experiments below use the 512-pixel model.
 
 ## 5.3 Registration and fusion on the RVD test videos
 
