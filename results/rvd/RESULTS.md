@@ -59,3 +59,11 @@ Figures: `figures/`. Reproduce with `scripts/rvd_video.py`, `scripts/rvd_svp_pro
 ## Software
 
 The numbers in this file and in `results/synthetic` were computed with Python 3.13, PyTorch 2.15, OpenCV 5.1 and NumPy 2.5 on CPU. The synthetic clips are rendered with OpenCV's affine warp, whose interpolation differs slightly between OpenCV 4 and 5, so synthetic values change a little with the OpenCV version. The 40-clip benchmark repeated with OpenCV 4.14 is in `results/synthetic_opencv4`: median registration error 1.07 px for the particle filter (1.11 with OpenCV 5) and 4.69 px for ECC (4.69).
+
+## Pixel-level analysis (`analysis/`, `scripts/rvd_analysis.py`, `scripts/paper_figures.py`)
+
+Keyframes, 236 test keyframes at 512 px: per-image F1 median 59.0% (10th to 90th percentile 46.9 to 69.5%). Vessels at most 2 px wide hold 39% of the vessel pixels, are detected 42% of the time and account for 60% of the missed pixels. Setting aside the 20% most uncertain pixels lowers the error rate from 4.2% to 0.55% (predictive entropy).
+
+Video, 40 test videos (39 drawn at random and the example video), pooled over pixels: calibration error in 20 bins 0.0179 single frame, 0.0143 particle-filter fusion, 0.0097 stabilise-then-fuse. The gain of fusion is in the pixels with probability above 0.5 (overconfidence 0.21 for the single frame, 0.16 after fusion).
+
+GPU training at 1024 px (three seeds, `gpu_hires/training_log.json`): validation F1 62.90, 62.92, 62.96%, against 62.17% for the CPU model at 512 px. Test results are pending.
