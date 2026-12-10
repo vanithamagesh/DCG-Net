@@ -19,6 +19,42 @@ def bare(ax):
         sp.set_visible(False)
 
 
+def overview(a, plt):
+    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
+    fig, ax = plt.subplots(figsize=(9.6, 3.5)); bare(ax); ax.set_xlim(0, 24); ax.set_ylim(1.3, 9.4)
+    w, h = 4.0, 1.7
+
+    def box(x, y, top, lines, color):
+        ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0.02,rounding_size=0.14", facecolor=TINT[color], edgecolor=color, linewidth=1.3))
+        ax.text(x, y + 0.42, top, ha="center", va="center", fontsize=8.4, fontweight="bold", color=INK)
+        ax.text(x, y - 0.3, lines, ha="center", va="center", fontsize=7.1, color=INK2, linespacing=1.25)
+
+    def arrow(p, q, color=INK2, ls="-"):
+        ax.add_patch(FancyArrowPatch(p, q, arrowstyle="-|>", mutation_scale=10, linewidth=1.2, color=color, linestyle=ls, shrinkA=0, shrinkB=0))
+    xs = [2.4, 7.4, 12.4, 17.4, 21.9]; yu, yl = 7.3, 3.4
+    top = [("Video frames", "handheld fundus video\nup to 64 frames", INK2), ("Segmentation", "PulseVessel-Net with\nMonte Carlo dropout", BLUE),
+           ("Registration", "annealed particle filter\non vessel centrelines", BLUE), ("Fusion", "weights from quality\nand dropout variance", BLUE)]
+    for x, (tt, ll, c) in zip(xs, top):
+        box(x, yu, tt, ll, c)
+    for i in range(3):
+        arrow((xs[i] + w / 2, yu), (xs[i + 1] - w / 2, yu))
+    arrow((xs[3] + w / 2, yu), (xs[4] - 1.5, yu))
+    ax.add_patch(FancyBboxPatch((xs[4] - 1.5, yu - h / 2), 3.4, h, boxstyle="round,pad=0.02,rounding_size=0.14", facecolor=TINT[AQUA], edgecolor=AQUA, linewidth=1.3))
+    ax.text(xs[4] + 0.2, yu + 0.42, "Output", ha="center", va="center", fontsize=8.4, fontweight="bold"); ax.text(xs[4] + 0.2, yu - 0.3, "fused vessel map\nuncertainty maps", ha="center", va="center", fontsize=7.1, color=INK2, linespacing=1.25)
+    low = [("Simulator", "clips with known motion\nand pulsation labels", YELLOW), ("Cross-sections", "veins in a ring of 0.5 to\n1.4 disc radii", ORANGE),
+           ("Monte Carlo width", "dropout sample paired\nwith one particle", ORANGE), ("Periodicity test", "Lomb-Scargle spectrum\nand permutation test", ORANGE)]
+    for x, (tt, ll, c) in zip(xs, low):
+        box(x, yl, tt, ll, c)
+    arrow((xs[1] + w / 2, yl), (xs[2] - w / 2, yl)); arrow((xs[2] + w / 2, yl), (xs[3] - w / 2, yl)); arrow((xs[3] + w / 2, yl), (xs[4] - 1.5, yl))
+    ax.add_patch(FancyBboxPatch((xs[4] - 1.5, yl - h / 2), 3.4, h, boxstyle="round,pad=0.02,rounding_size=0.14", facecolor=TINT[AQUA], edgecolor=AQUA, linewidth=1.3))
+    ax.text(xs[4] + 0.2, yl + 0.42, "Output", ha="center", va="center", fontsize=8.4, fontweight="bold"); ax.text(xs[4] + 0.2, yl - 0.3, "pulsation score,\nfrequency, interval", ha="center", va="center", fontsize=7.1, color=INK2, linespacing=1.25)
+    arrow((xs[1], yu - h / 2), (xs[1], yl + h / 2)); arrow((xs[2], yu - h / 2), (xs[2], yl + h / 2))
+    ax.text(xs[1] + 0.2, (yu + yl) / 2, "probability maps", ha="left", va="center", fontsize=7, color=INK2); ax.text(xs[2] + 0.2, (yu + yl) / 2, "particles", ha="left", va="center", fontsize=7, color=INK2)
+    arrow((xs[0], yl + h / 2), (xs[0], yu - h / 2), color=YELLOW, ls=(0, (4, 2))); ax.text(xs[0] + 0.2, (yu + yl) / 2, "validation clips", ha="left", va="center", fontsize=7, color=INK2)
+    ax.text(0.4, 8.85, "Vessel map", fontsize=8.6, fontweight="bold", color=INK, ha="left", va="center"); ax.text(xs[1] - w / 2, 1.9, "Venous pulsation", fontsize=8.6, fontweight="bold", color=INK, ha="left", va="center")
+    fig.savefig(Path(a.out) / "fig_overview.png"); plt.close(fig)
+
+
 def architecture(a, plt):
     from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch
     fig, ax = plt.subplots(figsize=(9.6, 4.5)); bare(ax); ax.set_xlim(0, 22); ax.set_ylim(0.1, 9.3)
@@ -264,7 +300,7 @@ def video_calibration(a, plt):
         "error_rate_at_80pct": {k: float(np.interp(0.8, *curve(acc[k]))) for k in ("unc_temporal", "unc_epistemic", "unc_single")}}, indent=1))
 
 
-FIGS = {"architecture": architecture, "simulator": simulator, "synthetic": synthetic, "subgroups": subgroups, "registration_example": registration_example,
+FIGS = {"overview": overview, "architecture": architecture, "simulator": simulator, "synthetic": synthetic, "subgroups": subgroups, "registration_example": registration_example,
         "keyframe_examples": keyframe_examples, "keyframe_uncertainty": keyframe_uncertainty, "video_calibration": video_calibration}
 
 
