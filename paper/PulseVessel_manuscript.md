@@ -230,26 +230,26 @@ Table: **Table 3.** Ablation on 20 synthetic clips of 40 frames. Single-frame av
 
 ## 5.2 Keyframe segmentation on RVD
 
-On the 236 test keyframes, the fine-tuned PulseVessel-Net reached 69.60% mIoU, 80.48% mAcc and 78.92% mFscore (Table 4). Its mean accuracy is the highest in the table, and its mIoU is 4.5 points below Mask2Former with a Swin-L backbone. Trained at 1,024 pixels on a GPU, it reached 70.04% mIoU, 80.92% mAcc and 79.34% mFscore as the mean of three runs. Trained on CHASE_DB1 alone, without any RVD image, it reached 66.70% mIoU, level with the strongest DeepLabV3 baseline trained on RVD. For the vessel class, the fine-tuned network had a sensitivity of 62.5%, a specificity of 97.6%, an F1 of 59.5% (95% CI 58.2 to 60.7), an AUC of 0.944, an average precision of 0.624, a clDice of 0.584, an expected calibration error of 0.021 and a Brier score of 0.030. F1 varied between clinics from 54.6% to 61.1%. Without RVD training, F1 was 52.2% for the DRIVE model and 54.8% for the CHASE_DB1 model, and their expected calibration errors were 0.037 and 0.039. Eight Monte Carlo dropout passes in place of flip averaging left accuracy unchanged (69.50% mIoU). As a detector of misclassified pixels, the dropout variance reached an AUC of 0.920 and the mutual information 0.906.
+On the 236 test keyframes, the fine-tuned PulseVessel-Net reached 69.60% mIoU, 80.48% mAcc and 78.92% mFscore (Table 4). Its mean accuracy is the highest in the table, and its mIoU is 4.5 points below Mask2Former with a Swin-L backbone. Trained at 1,024 pixels on a GPU, it reached 70.04% mIoU, 80.92% mAcc and 79.34% mFscore as the mean of three runs. It is by far the smallest model in the table. It is within 0.2 to 1.2 mIoU points of every Mask2Former model except Swin-L, which have 7 to 18 times more parameters, and 3.5 to 7.9 points above the DeepLabV3 baselines. Only Mask2Former with Swin-L, 37 times larger, is clearly ahead, by 4.1 points. Trained on CHASE_DB1 alone, without any RVD image, it reached 66.70% mIoU, level with the strongest DeepLabV3 baseline trained on RVD. For the vessel class, the fine-tuned network had a sensitivity of 62.5%, a specificity of 97.6%, an F1 of 59.5% (95% CI 58.2 to 60.7), an AUC of 0.944, an average precision of 0.624, a clDice of 0.584, an expected calibration error of 0.021 and a Brier score of 0.030. F1 varied between clinics from 54.6% to 61.1%. Without RVD training, F1 was 52.2% for the DRIVE model and 54.8% for the CHASE_DB1 model, and their expected calibration errors were 0.037 and 0.039. Eight Monte Carlo dropout passes in place of flip averaging left accuracy unchanged (69.50% mIoU). As a detector of misclassified pixels, the dropout variance reached an AUC of 0.920 and the mutual information 0.906.
 
-Table: **Table 4.** Binary vessel segmentation on the RVD test set (%). Published values are from the RVD paper [1], as means of three splits. Ours are from the released split: one training run at 512 pixels and three runs at 1,024 pixels (standard deviation of mIoU 0.01).
+Table: **Table 4.** Binary vessel segmentation on the RVD test set (%). Published values are from the RVD paper [1], as means of three splits. Ours are from the released split: one training run at 512 pixels and three runs at 1,024 pixels (standard deviation of mIoU 0.01). Parameter counts (Params, in millions) of the published models are those of the standard configuration of each method (approximate for DeepLabV3) and are not taken from the RVD paper.
 
-| Method | Backbone | mIoU | mAcc | mFscore |
-|---|---|---|---|---|
-| DeepLabV3 [27] | UNet | 66.59 | 72.92 | 76.67 |
-| DeepLabV3 [27] | ResNet50 | 62.15 | 65.84 | 70.72 |
-| DeepLabV3 [27] | ResNet101 | 62.89 | 71.45 | 78.45 |
-| Mask2Former [26] | ResNet50 | 70.27 | 77.65 | 79.51 |
-| Mask2Former [26] | ResNet101 | 70.74 | 78.78 | 79.99 |
-| Mask2Former [26] | Swin-T | 70.94 | 78.87 | 80.14 |
-| Mask2Former [26] | Swin-S | 70.27 | 77.55 | 80.14 |
-| Mask2Former [26] | Swin-B-1k | 71.20 | 78.74 | 80.38 |
-| Mask2Former [26] | Swin-B-22k | 70.99 | 78.85 | 80.19 |
-| Mask2Former [26] | Swin-L | 74.09 | 78.70 | 80.63 |
-| PulseVessel-Net, DRIVE only | 5.9 M parameters | 65.58 | 75.34 | 74.84 |
-| PulseVessel-Net, CHASE_DB1 only | 5.9 M parameters | 66.70 | 77.21 | 76.03 |
-| PulseVessel-Net, fine-tuned on RVD (512 px) | 5.9 M parameters | 69.60 | 80.48 | 78.92 |
-| PulseVessel-Net, fine-tuned on RVD (1,024 px, three runs) | 5.9 M parameters | 70.04 | 80.92 | 79.34 |
+| Method | Backbone | Params (M) | mIoU | mAcc | mFscore |
+|------------------------------|-----------------|-----------|--------|--------|----------|
+| DeepLabV3 [27] | UNet | 29 | 66.59 | 72.92 | 76.67 |
+| DeepLabV3 [27] | ResNet50 | 68 | 62.15 | 65.84 | 70.72 |
+| DeepLabV3 [27] | ResNet101 | 87 | 62.89 | 71.45 | 78.45 |
+| Mask2Former [26] | ResNet50 | 44 | 70.27 | 77.65 | 79.51 |
+| Mask2Former [26] | ResNet101 | 63 | 70.74 | 78.78 | 79.99 |
+| Mask2Former [26] | Swin-T | 47 | 70.94 | 78.87 | 80.14 |
+| Mask2Former [26] | Swin-S | 69 | 70.27 | 77.55 | 80.14 |
+| Mask2Former [26] | Swin-B-1k | 107 | 71.20 | 78.74 | 80.38 |
+| Mask2Former [26] | Swin-B-22k | 107 | 70.99 | 78.85 | 80.19 |
+| Mask2Former [26] | Swin-L | 216 | 74.09 | 78.70 | 80.63 |
+| PulseVessel-Net, DRIVE only | Residual encoder-decoder | 5.9 | 65.58 | 75.34 | 74.84 |
+| PulseVessel-Net, CHASE_DB1 only | Residual encoder-decoder | 5.9 | 66.70 | 77.21 | 76.03 |
+| PulseVessel-Net, fine-tuned on RVD (512 px) | Residual encoder-decoder | 5.9 | 69.60 | 80.48 | 78.92 |
+| PulseVessel-Net, fine-tuned on RVD (1,024 px, three runs) | Residual encoder-decoder | 5.9 | 70.04 | 80.92 | 79.34 |
 
 **Variation between images.** Per keyframe, F1 had a median of 59.0% and ranged from 46.9% at the 10th percentile to 69.5% at the 90th (Figure 5). It was higher in images with a larger annotated vessel area (rank correlation 0.39, p < 10⁻⁹). False positives lie mostly along the edges of detected vessels, and the misses are fine branches.
 
@@ -316,7 +316,7 @@ Table: **Table 6.** Vessel map of the annotated keyframe on the 118 RVD test vid
 Table: **Table 7.** SVP recognition on the 118 official RVD test videos. Published networks were trained on the SVP labels of the training videos [1]. Our scores use no SVP labels for training.
 
 | Method | AUROC (%) | Accuracy (%) | Recall (%) |
-|---|---|---|---|
+|------------------------------------|------------------|-----------|---------|
 | LRCN [1] | 56.79 | 52.68 | 45.00 |
 | I3D [1] | 61.83 | 60.71 | 61.67 |
 | X3D [1] | 51.60 | 52.68 | 75.00 |
@@ -366,11 +366,15 @@ The maximum of a normalised periodogram over a frequency band is not comparable 
 
 The strongest results on RVD come from Mask2Former with Swin backbones [1, 26]. Our network is below them on mIoU and above them on mean accuracy: it finds more vessel pixels at the cost of more false positives. We do not claim state-of-the-art segmentation. Doubling the training resolution added only 0.4 mIoU points, so model capacity and pretraining, and not resolution, are the likely reasons for the remaining gap. For SVP, the video networks on the official split reach AUCs of 51.6 to 65.6% [1]. Our pre-specified score is at the upper end of this range and the length-corrected score above it, although its confidence interval still includes the best published value. Both name the cross-section that pulsates, its frequency and its amplitude. Sheng et al. [4] report AUCs of 0.71 to 0.75 on RVD with context-based masking, on their own split and with test clips cut by the temporal SVP annotations, and Panahi et al. [3] report 0.96 on benchtop videos of a private cohort, where the camera is fixed. These figures are not directly comparable with ours. Earlier stabilisation work was assessed without a quantitative reference [5]; label transfer offers one for any registration method.
 
-## 6.6 Limitations
+## 6.6 Strengths of the approach
+
+The segmentation network is one component of the framework, and this paper does not claim the highest keyframe accuracy. It is parameter-efficient, within 0.2 to 1.2 mIoU points of Mask2Former models 7 to 18 times its size. Its mean accuracy of 80.92% is the highest in Table 4, 2.0 points above the best published value, which matters when the vessel map feeds a width measurement. It is cheap to train, in 55 minutes on a CPU or 90 minutes on one GPU, and needs no ImageNet pretraining. Three training runs differed by 0.01 mIoU points. Trained on CHASE_DB1 alone it matched the strongest DeepLabV3 baseline trained on RVD. Its probabilities are well calibrated, and its uncertainty maps hold 86 to 89% of the errors in the most uncertain fifth of the pixels. The whole video framework runs on a CPU: registration was better than intensity-based stabilisation in 116 of 118 videos, and the pulsation score needs no SVP labels, names the pulsating cross-section and reached the AUC of networks trained on 485 labelled videos.
+
+## 6.7 Limitations
 
 The published RVD values are means over three splits, and ours come from the released split only, from one run at 512 pixels and three at 1,024 pixels, scored with our implementation of the same metrics. The network used for video was trained at 512 pixels and the videos were processed at 384 pixels, on a CPU, at about 2.6 minutes per video. Fusion gave no accuracy gain. The SVP evidence is modest: both confidence intervals include the best published value, recall is near 40%, the choices rest on 32 validation videos, and 19 test videos receive the lowest score without a measurement. The length correction was introduced after the test results had been inspected and needs confirmation on independent data. Cross-sections are not separated into arteries and veins, so arterial pulsation or residual motion can raise the score in a video without SVP. The simulator makes all veins near the disc pulsate together, whereas real pulsation is local: the draw-median features reached an AUC of 0.86 on synthetic video and chance level on RVD. A similarity transform ignores lens distortion and parallax. The pixel-level reliability of the video maps was computed on 40 of the 118 test videos. All real-video results come from one dataset.
 
-## 6.7 Future work
+## 6.8 Future work
 
 Four steps follow: a larger encoder with pretraining, since higher resolution alone added little (a notebook for GPU training is provided [35]); separating arteries from veins before the width analysis; learning a classifier on the per-cross-section spectra from the 485 training videos, with clip length as an input; and confirming the length-corrected score on other devices.
 
