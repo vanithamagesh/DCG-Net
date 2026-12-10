@@ -95,6 +95,81 @@ def overview(a, plt):
     fig.savefig(Path(a.out) / "fig_overview.png"); plt.close(fig)
 
 
+MAP_VIDEOS = [("P", "0087"), ("Q", "0299"), ("R", "0316"), ("S", "1098")]
+SVP_VIDEOS = [(1, "0235"), (1, "0048"), (1, "0092"), (0, "0345"), (0, "0301"), (0, "1239")]
+
+
+def pipeline_cache(a, video):
+    f = Path(a.out) / "cache" / f"{video}.npz"
+    if f.exists():
+        return np.load(f)
+    import torch
+    import dcgnet as D
+    import dcgvideo as V
+    from dcgvideo.io import read_frames, read_mask, video_fps, video_length
+    from dcgvideo.rvd import RVD
+    from dcgvideo.svp.width import build_profiles
+    f.parent.mkdir(parents=True, exist_ok=True)
+    rvd = RVD(a.root); torch.set_num_threads(a.threads)
+    model, thr = D.load_checkpoint(a.weights, "cpu", p_drop=0.1)
+    pred = V.make_dcgnet_predictor(model, T=3, device="cpu", keep=3)
+    kf = [k for k in rvd.keyframes("testing") if k.video == video][0]; path = rvd.video_path(video); fps = video_fps(path)
+    after = (max(video_length(path) - kf.frame, 1) + 2) // 3; ref = 0 if after >= 64 else min(64 - after, kf.frame // 3)
+    frames = read_frames(path, max_frames=64, stride=3, max_side=384, start=kf.frame - ref * 3); ref = min(ref, len(frames) - 1)
+    mask = read_mask(kf.mask, shape=frames[ref].shape[:2])
+    res = V.VideoSMC(pred, V.SMCConfig(n_particles=256, fps=fps / 3, device="cpu", seed=0)).run(frames, ref_idx=ref)
+    prof = build_profiles(res["ref_prob"], res["disc"]); fr = res["fused_ref"]
+    np.savez_compressed(f, image=frames[ref], mask=mask, single=res["ref_prob"].astype(np.float16), fused=fr["prob"].astype(np.float16), temporal=fr["temporal"].astype(np.float32),
+                        covered=fr["covered"], fov=D.fov_from_image(frames[ref]), disc=np.asarray(res["disc"], float), points=prof.points,
+                        widths_mean=res["widths_mean"], fps=fps / 3, threshold=thr, svp=int(rvd.svp.get(video, -1)))
+    print("cached", video, flush=True)
+    return np.load(f)
+
+
+def map_gallery(a, plt):
+    fig, ax = plt.subplots(len(MAP_VIDEOS), 5, figsize=(9.6, 7.9), gridspec_kw={"wspace": 0.03, "hspace": 0.06})
+    for i, (clinic, video) in enumerate(MAP_VIDEOS):
+        z = pipeline_cache(a, video); v = z["fov"].astype(bool) & z["covered"].astype(bool); thr = float(z["threshold"]); y = z["mask"].astype(bool)
+        p = z["fused"].astype(np.float32); b = p >= thr; d = 2 * (b & y & v).sum() / max((b & v).sum() + (y & v).sum(), 1)
+        err = np.ones(y.shape + (3,)); err[y & b] = (0.1, 0.1, 0.1); err[~y & b] = (0.957, 0.447, 0.188); err[y & ~b] = (0.145, 0.490, 0.878); err[~v] = (0.94, 0.94, 0.93)
+        u = np.sqrt(np.maximum(z["temporal"], 0))
+        for j, (im, cmap, vmax) in enumerate([(z["image"], None, None), (y, "gray_r", 1), (np.where(v, p, 0), "Blues", 1), (np.where(v, u, 0), "Oranges", np.percentile(u[v], 99.5)), (err, None, None)]):
+            ax[i, j].imshow(im, cmap=cmap, vmin=None if cmap is None else 0, vmax=vmax, interpolation="nearest"); bare(ax[i, j])
+        ax[i, 0].set_ylabel(f"Clinic {clinic}\nDice {d:.2f}", fontsize=8.5, color=INK)
+    for j, title in enumerate(["(a) Keyframe", "(b) Annotation", "(c) Fused probability", "(d) Temporal uncertainty", "(e) Errors"]):
+        ax[0, j].set_title(title, fontsize=9)
+    fig.text(0.5, 0.085, "Column (e): black, correct vessel; orange, false positive; blue, missed vessel; grey, outside the scored region", ha="center", va="top", fontsize=8, color=INK2)
+    fig.savefig(Path(a.out) / "fig_map_gallery.png"); plt.close(fig)
+
+
+def svp_gallery(a, plt):
+    import rvd_svp_profiles as m
+    from dcgvideo.svp.spectral import band_peak
+    fig = plt.figure(figsize=(9.6, 6.3)); outer = fig.add_gridspec(2, 3, left=0.03, right=0.985, top=0.9, bottom=0.09, wspace=0.16, hspace=0.42)
+    for n, (label, video) in enumerate(SVP_VIDEOS):
+        z = pipeline_cache(a, video); fps = float(z["fps"]); cx, cy, r = z["disc"][:3]; H, W = z["mask"].shape
+        Wm = np.asarray(z["widths_mean"], float); ok = np.nonzero(np.isfinite(Wm).mean(0) >= 0.8)[0]; Wc = m.clean_columns(Wm.copy()); sc = m.scores(Wm.copy(), fps)
+        inner = outer[n // 3, n % 3].subgridspec(1, 2, width_ratios=[0.8, 1.2], wspace=0.28)
+        a0 = fig.add_subplot(inner[0, 0]); a1 = fig.add_subplot(inner[0, 1])
+        hw = 1.8 * r; a0.imshow(z["image"], interpolation="bilinear"); a0.set_xlim(max(cx - hw, 0), min(cx + hw, W)); a0.set_ylim(min(cy + hw, H), max(cy - hw, 0)); bare(a0)
+        pts = z["points"]; a0.scatter(pts[:, 0], pts[:, 1], s=4, color=AQUA, linewidths=0, zorder=4)
+        color = BLUE if label else ORANGE
+        if Wc is not None and Wc.shape[1] and Wc.shape[1] == len(ok):
+            peaks = np.array([band_peak(Wc[:, k], fps)[0] for k in range(Wc.shape[1])]); k = int(np.argmax(peaks)); w = Wc[:, k]
+            a0.scatter([pts[ok[k], 0]], [pts[ok[k], 1]], s=55, facecolor="none", edgecolor=YELLOW, linewidth=1.8, zorder=5)
+            a1.plot(np.arange(len(w)) / fps, w, color=color, lw=1.6)
+        a1.set_xlabel("Time (s)", fontsize=7.5); a1.tick_params(labelsize=7); a1.set_ylabel("Width (px)", fontsize=7.5)
+        flag = sc["profile_peak_fap"] >= a.svp_threshold if np.isfinite(sc["profile_peak_fap"]) else False
+        a1.set_title(f"score {sc['profile_peak_fap']:.1f}, {'flagged' if flag else 'not flagged'}", fontsize=8, fontweight="normal")
+        a0.set_title(f"({'abcdef'[n]}) SVP {'present' if label else 'absent'}", fontsize=8.6)
+    fig.savefig(Path(a.out) / "fig_svp_gallery.png"); plt.close(fig)
+
+
+def cache_all(a, plt):
+    for _, v in MAP_VIDEOS + SVP_VIDEOS:
+        pipeline_cache(a, v)
+
+
 def architecture(a, plt):
     from matplotlib.patches import Circle, FancyArrowPatch, FancyBboxPatch
     fig, ax = plt.subplots(figsize=(9.6, 4.5)); bare(ax); ax.set_xlim(0, 22); ax.set_ylim(0.1, 9.3)
@@ -340,7 +415,7 @@ def video_calibration(a, plt):
         "error_rate_at_80pct": {k: float(np.interp(0.8, *curve(acc[k]))) for k in ("unc_temporal", "unc_epistemic", "unc_single")}}, indent=1))
 
 
-FIGS = {"overview": overview, "architecture": architecture, "simulator": simulator, "synthetic": synthetic, "subgroups": subgroups, "registration_example": registration_example,
+FIGS = {"cache_all": cache_all, "map_gallery": map_gallery, "svp_gallery": svp_gallery, "overview": overview, "architecture": architecture, "simulator": simulator, "synthetic": synthetic, "subgroups": subgroups, "registration_example": registration_example,
         "keyframe_examples": keyframe_examples, "keyframe_uncertainty": keyframe_uncertainty, "video_calibration": video_calibration}
 
 
@@ -349,7 +424,7 @@ def main():
     ap.add_argument("which", nargs="+", choices=list(FIGS)); ap.add_argument("--out", default="results/rvd/figures")
     ap.add_argument("--test", default="results/rvd/video_final"); ap.add_argument("--transfer", default="results/rvd/video_transfer")
     ap.add_argument("--synthetic", default="results/synthetic/per_clip.csv"); ap.add_argument("--ablation", default="results/ablation/ablation.json")
-    ap.add_argument("--analysis", default="results/rvd/analysis"); ap.add_argument("--video", default="0130"); ap.add_argument("--pipeline-video", default="0123"); ap.add_argument("--root", default="data/rvd"); ap.add_argument("--weights", default="runs_rvd/finetune/model.pt"); ap.add_argument("--threads", type=int, default=4); ap.add_argument("--bgr", action="store_true")
+    ap.add_argument("--analysis", default="results/rvd/analysis"); ap.add_argument("--video", default="0130"); ap.add_argument("--pipeline-video", default="0123"); ap.add_argument("--root", default="data/rvd"); ap.add_argument("--weights", default="runs_rvd/finetune/model.pt"); ap.add_argument("--threads", type=int, default=4); ap.add_argument("--svp-threshold", type=float, default=1.718); ap.add_argument("--bgr", action="store_true")
     a = ap.parse_args(); plt = style(); Path(a.out).mkdir(parents=True, exist_ok=True)
     for k in a.which:
         FIGS[k](a, plt)
