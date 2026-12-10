@@ -52,3 +52,7 @@ The particle filter is better than ECC in 116 of 118 videos on average precision
 At the validation threshold: accuracy 55.9%, recall 38.2%, specificity 80.0%.
 
 Figures: `figures/`. Reproduce with `scripts/rvd_video.py`, `scripts/rvd_svp_profiles.py` and `scripts/rvd_figures.py`.
+
+## Software
+
+The numbers in this file and in `results/synthetic` were computed with Python 3.13, PyTorch 2.15, OpenCV 5.1 and NumPy 2.5 on CPU. The synthetic clips are rendered with OpenCV's affine warp, whose interpolation differs slightly between OpenCV 4 and 5, so synthetic values change a little with the OpenCV version. The 40-clip benchmark repeated with OpenCV 4.14 is in `results/synthetic_opencv4`: median registration error 1.07 px for the particle filter (1.11 with OpenCV 5) and 4.69 px for ECC (4.69).

@@ -16,12 +16,14 @@ def test_similarity_roundtrip_and_torch():
     assert np.allclose(G.compose(M, G.invert(M)), [[1, 0, 0], [0, 1, 0]])
 
 
-def test_warp_t_matches_cv2():
+def test_warp_t_is_bilinear():
+    from scipy.ndimage import map_coordinates
     img = np.random.default_rng(0).random((60, 70)).astype(np.float32)
-    A = G.similarity([3, -2, 0.1, 0.05], (35, 30))
-    ref = cv2.warpAffine(img, A, (70, 60))
-    out = G.warp_t(torch.from_numpy(img)[None, None], torch.tensor(G.invert(A))[None].float(), (60, 70))[0, 0].numpy()
-    assert np.abs(ref - out)[5:-5, 5:-5].max() < 1e-2
+    A = G.similarity([3, -2, 0.1, 0.05], (35, 30)); B = G.invert(A)
+    ys, xs = np.mgrid[0:60, 0:70].astype(np.float64)
+    ref = map_coordinates(img.astype(np.float64), [B[1, 0] * xs + B[1, 1] * ys + B[1, 2], B[0, 0] * xs + B[0, 1] * ys + B[0, 2]], order=1, mode="constant")
+    out = G.warp_t(torch.from_numpy(img)[None, None], torch.tensor(B)[None].float(), (60, 70))[0, 0].numpy()
+    assert np.abs(ref - out)[5:-5, 5:-5].max() < 1e-3
 
 
 def test_procedural_fundus():
