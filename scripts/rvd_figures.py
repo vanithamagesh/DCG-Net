@@ -81,7 +81,7 @@ def fig_svp(a, plt):
     ax[0].set_xlabel("Frames in the clip"); ax[0].set_ylabel("Maximum peak power (Equation 16)"); ax[0].set_title("(a) Uncorrected score and clip length")
     ax[0].legend(frameon=False, fontsize=8, loc="upper right", handletextpad=0.2)
     strip(ax[1], [(f"SVP present ({int(y.sum())})", cor[y == 1]), (f"SVP absent ({int((1 - y).sum())})", cor[y == 0])], [BLUE, ORANGE])
-    ax[1].set_xlabel("−log₁₀ false-alarm probability (Equation 21)"); ax[1].set_title("(b) Corrected score by label")
+    ax[1].set_xlabel("−log₁₀ false-alarm probability (Equation 17)"); ax[1].set_title("(b) Corrected score by label")
     for s, color, name in ((cor, BLUE, "Length-corrected"), (raw, YELLOW, "Uncorrected")):
         fpr, tpr, _ = roc_curve(y, s); ax[2].plot(fpr, tpr, color=color, lw=2, label=f"{name}, AUC {roc_auc_score(y, s):.2f}")
     ax[2].plot([0, 1], [0, 1], color=INK2, lw=0.8, ls=(0, (4, 3)))

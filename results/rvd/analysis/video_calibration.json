@@ -1,18 +1,18 @@
 {
- "videos": 21,
+ "videos": 40,
  "pooled_ece_20_bins": {
-  "rel_single": 0.017153969900985375,
-  "rel_stab": 0.009882119059966766,
-  "rel_fused": 0.014013254662101056
+  "rel_single": 0.017945784294156924,
+  "rel_stab": 0.009704993575911631,
+  "rel_fused": 0.014262676985221445
  },
- "low_bin_share_single": 0.1693297277236924,
+ "low_bin_share_single": 0.2031791374491534,
  "error_rate_all": {
-  "unc_temporal": 0.04367532583134011,
-  "unc_single": 0.042470776395999575
+  "unc_temporal": 0.04306303819496535,
+  "unc_single": 0.042170122115875064
  },
  "error_rate_at_80pct": {
-  "unc_temporal": 0.004177058215265519,
-  "unc_epistemic": 0.003980959277442365,
-  "unc_single": 0.00519427558870385
+  "unc_temporal": 0.00465868936796028,
+  "unc_epistemic": 0.004442800445793397,
+  "unc_single": 0.005488939481422847
  }
 }
