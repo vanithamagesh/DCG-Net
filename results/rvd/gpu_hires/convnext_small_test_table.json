@@ -1,0 +1,21 @@
+{
+ "source": "test-set table printed by the Colab notebook, values rounded as displayed; the session disconnected after the table appeared",
+ "arch": "Unet:tu-convnext_small, ImageNet-pretrained encoder, 53.6 M parameters",
+ "settings": {
+  "max_side": 1024,
+  "patch": 512,
+  "batch": 8,
+  "steps": 8000,
+  "lr": 0.0002,
+  "seed": 1,
+  "selected_step": 5000
+ },
+ "big_seed1": {
+  "mIoU": 70.22,
+  "mAcc": 81.06,
+  "mFscore": 79.51,
+  "vessel_F1": 60.5,
+  "auc_percent": 95.46,
+  "cldice_percent": 59.54
+ }
+}
