@@ -1,0 +1,42 @@
+{
+ "hires_seed1": {
+  "sensitivity": 0.6346,
+  "specificity": 0.9761,
+  "accuracy": 0.9598,
+  "auc": 0.9515,
+  "pr_auc": 0.6399,
+  "f1": 0.6013,
+  "iou": 0.4299,
+  "thin_recall": 0.4108,
+  "threshold": 0.42,
+  "checkpoint_threshold": 0.42,
+  "mode": "mc",
+  "max_side": 1024,
+  "images": 236,
+  "cldice": 0.5966,
+  "ece": 0.0204,
+  "brier": 0.0298,
+  "f1_95ci_video_bootstrap": [
+   0.5885690613112954,
+   0.612601722638596
+  ],
+  "seconds": 1352.0,
+  "error_auroc_mutual_information": 0.9185,
+  "error_auroc_variance": 0.9308,
+  "rvd_protocol_full_resolution": {
+   "mIoU": 70.00171199611532,
+   "mAcc": 80.92168697951787,
+   "mFscore": 79.30164250163062,
+   "vessel_IoU": 42.966531537253374,
+   "vessel_F1": 60.10711888335546,
+   "vessel_recall": 63.547833353689796,
+   "vessel_precision": 57.01985336663829
+  },
+  "f1_by_hospital": {
+   "P": 0.6164907479324144,
+   "Q": 0.5845651929578706,
+   "R": 0.5550790364123024,
+   "S": 0.5984161331730267
+  }
+ }
+}
