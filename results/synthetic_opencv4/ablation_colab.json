@@ -1,0 +1,86 @@
+{
+ "source": "ablation run in Colab (OpenCV 4), copied from the notebook output",
+ "rows": [
+  {
+   "setting": "full (N=256)",
+   "median_err_px": 1.4870331966151615,
+   "p90_err_px": 4.510633364014769,
+   "within_2px": 0.6397435897435897,
+   "no_registration_median_px": 20.05479574383396,
+   "ap_single": 0.9789991955624838,
+   "ap_fused": 0.9809067584447672
+  },
+  {
+   "setting": "N=16",
+   "median_err_px": 1.8123434656618136,
+   "p90_err_px": 5.818899282675798,
+   "within_2px": 0.5256410256410257,
+   "no_registration_median_px": 20.05479574383396,
+   "ap_single": 0.9789991955624838,
+   "ap_fused": 0.9592898711527174
+  },
+  {
+   "setting": "N=64",
+   "median_err_px": 1.7994811710299925,
+   "p90_err_px": 4.1972113746314985,
+   "within_2px": 0.5641025641025641,
+   "no_registration_median_px": 20.05479574383396,
+   "ap_single": 0.9789991955624838,
+   "ap_fused": 0.974467194348164
+  },
+  {
+   "setting": "N=1024",
+   "median_err_px": 1.0287674791202726,
+   "p90_err_px": 2.8738133832750536,
+   "within_2px": 0.7769230769230769,
+   "no_registration_median_px": 20.05479574383396,
+   "ap_single": 0.9789991955624838,
+   "ap_fused": 0.9860475942620255
+  },
+  {
+   "setting": "no annealing",
+   "median_err_px": 1.4915904044746322,
+   "p90_err_px": 4.286707679002247,
+   "within_2px": 0.6474358974358975,
+   "no_registration_median_px": 20.05479574383396,
+   "ap_single": 0.9789991955624838,
+   "ap_fused": 0.9765008538824649
+  },
+  {
+   "setting": "no rescue",
+   "median_err_px": 1.4860344739744282,
+   "p90_err_px": 6.880536653194937,
+   "within_2px": 0.5987179487179487,
+   "no_registration_median_px": 20.05479574383396,
+   "ap_single": 0.9789991955624838,
+   "ap_fused": 0.9752704960043769
+  },
+  {
+   "setting": "no ICP",
+   "median_err_px": 2.07755166045399,
+   "p90_err_px": 12.112602685321647,
+   "within_2px": 0.48846153846153845,
+   "no_registration_median_px": 20.05479574383396,
+   "ap_single": 0.9789991955624838,
+   "ap_fused": 0.9427949997714504
+  },
+  {
+   "setting": "no anchor",
+   "median_err_px": 1.5969947029679659,
+   "p90_err_px": 5.224489388678716,
+   "within_2px": 0.5653846153846154,
+   "no_registration_median_px": 20.05479574383396,
+   "ap_single": 0.9789991955624838,
+   "ap_fused": 0.9670256565999977
+  },
+  {
+   "setting": "log-odds pooling",
+   "median_err_px": 1.6160174893647643,
+   "p90_err_px": 5.501891989037168,
+   "within_2px": 0.591025641025641,
+   "no_registration_median_px": 20.05479574383396,
+   "ap_single": 0.9789991955624838,
+   "ap_fused": 0.9798209489190679
+  }
+ ]
+}
