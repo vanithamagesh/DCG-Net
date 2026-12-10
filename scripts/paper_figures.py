@@ -19,39 +19,79 @@ def bare(ax):
         sp.set_visible(False)
 
 
+def overview_data(a):
+    import torch
+    import dcgnet as D
+    import dcgvideo as V
+    from dcgvideo.io import read_frames, video_fps, video_length
+    from dcgvideo.rvd import RVD
+    from dcgvideo.svp.width import build_profiles
+    rvd = RVD(a.root); torch.set_num_threads(a.threads)
+    model, thr = D.load_checkpoint(a.weights, "cpu", p_drop=0.1)
+    base = V.make_dcgnet_predictor(model, T=3, device="cpu", keep=3); cache = {}
+
+    def pred(f):
+        r = base(f); cache[id(f)] = r["mean"]; return r
+    kf = [k for k in rvd.keyframes("testing") if k.video == a.pipeline_video][0]; path = rvd.video_path(a.pipeline_video); fps = video_fps(path)
+    after = (max(video_length(path) - kf.frame, 1) + 2) // 3; ref = 0 if after >= 64 else min(64 - after, kf.frame // 3)
+    frames = read_frames(path, max_frames=64, stride=3, max_side=384, start=kf.frame - ref * 3); ref = min(ref, len(frames) - 1)
+    res = V.VideoSMC(pred, V.SMCConfig(n_particles=256, fps=fps / 3, device="cpu", seed=0)).run(frames, ref_idx=ref)
+    prof = build_profiles(res["ref_prob"], res["disc"]); n = len(frames)
+    pick = [t for t in (ref, (ref + n // 3) % n, (ref + 2 * n // 3) % n)]
+    fr = res["fused_ref"]
+    np.savez_compressed(Path(a.out) / f"overview_{a.pipeline_video}.npz", frames=np.stack([frames[t] for t in pick]), probs=np.stack([cache[id(frames[t])] for t in pick]).astype(np.float16),
+                        fused=fr["prob"].astype(np.float16), temporal=fr["temporal"].astype(np.float32), covered=fr["covered"], disc=np.asarray(res["disc"], float),
+                        points=prof.points, widths_mean=res["widths_mean"], fps=fps / 3, pick=np.array(pick), threshold=thr)
+
+
 def overview(a, plt):
-    from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
-    fig, ax = plt.subplots(figsize=(9.6, 3.5)); bare(ax); ax.set_xlim(0, 24); ax.set_ylim(1.3, 9.4)
-    w, h = 4.0, 1.7
+    import rvd_svp_profiles as m
+    from matplotlib.patches import ConnectionPatch
+    from dcgvideo.svp.spectral import CARDIAC_BAND, band_peak, periodogram
+    f = Path(a.out) / f"overview_{a.pipeline_video}.npz"
+    if not f.exists():
+        overview_data(a)
+    z = np.load(f); fps = float(z["fps"]); H, W = z["fused"].shape; cx, cy, r = z["disc"][:3]
+    Wm = np.asarray(z["widths_mean"], float); ok = np.isfinite(Wm).mean(0) >= 0.8; idx = np.nonzero(ok)[0]; Wc = m.clean_columns(Wm.copy())
+    peaks = np.array([band_peak(Wc[:, j], fps)[0] for j in range(Wc.shape[1])]); j = int(np.argmax(peaks)); best = idx[np.nonzero(Wc.std(0) > -1)[0][j]] if len(idx) == Wc.shape[1] else idx[j]
+    fig = plt.figure(figsize=(9.6, 5.6)); g1 = fig.add_gridspec(1, 4, left=0.03, right=0.985, top=0.9, bottom=0.55, wspace=0.16)
+    g2 = fig.add_gridspec(1, 4, left=0.03, right=0.985, top=0.42, bottom=0.1, wspace=0.42, width_ratios=[1, 1.05, 1.05, 0.9])
+    ax = [[fig.add_subplot(g1[0, k]) for k in range(4)], [fig.add_subplot(g2[0, k]) for k in range(4)]]
 
-    def box(x, y, top, lines, color):
-        ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0.02,rounding_size=0.14", facecolor=TINT[color], edgecolor=color, linewidth=1.3))
-        ax.text(x, y + 0.42, top, ha="center", va="center", fontsize=8.4, fontweight="bold", color=INK)
-        ax.text(x, y - 0.3, lines, ha="center", va="center", fontsize=7.1, color=INK2, linespacing=1.25)
-
-    def arrow(p, q, color=INK2, ls="-"):
-        ax.add_patch(FancyArrowPatch(p, q, arrowstyle="-|>", mutation_scale=10, linewidth=1.2, color=color, linestyle=ls, shrinkA=0, shrinkB=0))
-    xs = [2.4, 7.4, 12.4, 17.4, 21.9]; yu, yl = 7.3, 3.4
-    top = [("Video frames", "handheld fundus video\nup to 64 frames", INK2), ("Segmentation", "PulseVessel-Net with\nMonte Carlo dropout", BLUE),
-           ("Registration", "annealed particle filter\non vessel centrelines", BLUE), ("Fusion", "weights from quality\nand dropout variance", BLUE)]
-    for x, (tt, ll, c) in zip(xs, top):
-        box(x, yu, tt, ll, c)
-    for i in range(3):
-        arrow((xs[i] + w / 2, yu), (xs[i + 1] - w / 2, yu))
-    arrow((xs[3] + w / 2, yu), (xs[4] - 1.5, yu))
-    ax.add_patch(FancyBboxPatch((xs[4] - 1.5, yu - h / 2), 3.4, h, boxstyle="round,pad=0.02,rounding_size=0.14", facecolor=TINT[AQUA], edgecolor=AQUA, linewidth=1.3))
-    ax.text(xs[4] + 0.2, yu + 0.42, "Output", ha="center", va="center", fontsize=8.4, fontweight="bold"); ax.text(xs[4] + 0.2, yu - 0.3, "fused vessel map\nuncertainty maps", ha="center", va="center", fontsize=7.1, color=INK2, linespacing=1.25)
-    low = [("Simulator", "clips with known motion\nand pulsation labels", YELLOW), ("Cross-sections", "veins in a ring of 0.5 to\n1.4 disc radii", ORANGE),
-           ("Monte Carlo width", "dropout sample paired\nwith one particle", ORANGE), ("Periodicity test", "Lomb-Scargle spectrum\nand permutation test", ORANGE)]
-    for x, (tt, ll, c) in zip(xs, low):
-        box(x, yl, tt, ll, c)
-    arrow((xs[1] + w / 2, yl), (xs[2] - w / 2, yl)); arrow((xs[2] + w / 2, yl), (xs[3] - w / 2, yl)); arrow((xs[3] + w / 2, yl), (xs[4] - 1.5, yl))
-    ax.add_patch(FancyBboxPatch((xs[4] - 1.5, yl - h / 2), 3.4, h, boxstyle="round,pad=0.02,rounding_size=0.14", facecolor=TINT[AQUA], edgecolor=AQUA, linewidth=1.3))
-    ax.text(xs[4] + 0.2, yl + 0.42, "Output", ha="center", va="center", fontsize=8.4, fontweight="bold"); ax.text(xs[4] + 0.2, yl - 0.3, "pulsation score,\nfrequency, interval", ha="center", va="center", fontsize=7.1, color=INK2, linespacing=1.25)
-    arrow((xs[1], yu - h / 2), (xs[1], yl + h / 2)); arrow((xs[2], yu - h / 2), (xs[2], yl + h / 2))
-    ax.text(xs[1] + 0.2, (yu + yl) / 2, "probability maps", ha="left", va="center", fontsize=7, color=INK2); ax.text(xs[2] + 0.2, (yu + yl) / 2, "particles", ha="left", va="center", fontsize=7, color=INK2)
-    arrow((xs[0], yl + h / 2), (xs[0], yu - h / 2), color=YELLOW, ls=(0, (4, 2))); ax.text(xs[0] + 0.2, (yu + yl) / 2, "validation clips", ha="left", va="center", fontsize=7, color=INK2)
-    ax.text(0.4, 8.85, "Vessel map", fontsize=8.6, fontweight="bold", color=INK, ha="left", va="center"); ax.text(xs[1] - w / 2, 1.9, "Venous pulsation", fontsize=8.6, fontweight="bold", color=INK, ha="left", va="center")
+    def stack(axi, ims, cmap=None):
+        d = 0.09 * W
+        for k in (2, 1, 0):
+            axi.imshow(ims[k], extent=(k * d, k * d + W, H + (2 - k) * d, (2 - k) * d), cmap=cmap, vmin=None if cmap is None else 0, vmax=None if cmap is None else 1, interpolation="bilinear", zorder=3 - k)
+            axi.add_patch(plt.Rectangle((k * d, (2 - k) * d), W, H, fill=False, edgecolor="white", linewidth=1.2, zorder=3 - k + 0.5))
+        axi.set_xlim(0, W + 2 * d); axi.set_ylim(H + 2 * d, 0); bare(axi)
+    stack(ax[0][0], z["frames"]); stack(ax[0][1], z["probs"].astype(np.float32), "Blues")
+    cov = z["covered"].astype(bool)
+    ax[0][2].imshow(np.where(cov, z["fused"].astype(np.float32), 0), cmap="Blues", vmin=0, vmax=1, interpolation="bilinear"); bare(ax[0][2])
+    u = np.sqrt(np.maximum(z["temporal"], 0)); ax[0][3].imshow(np.where(cov, u, 0), cmap="Oranges", vmin=0, vmax=np.percentile(u[cov], 99.5), interpolation="bilinear"); bare(ax[0][3])
+    hw = 1.9 * r; x0, x1, y0, y1 = max(cx - hw, 0), min(cx + hw, W), max(cy - hw, 0), min(cy + hw, H)
+    ax[1][0].imshow(z["frames"][0], interpolation="bilinear"); ax[1][0].set_xlim(x0, x1); ax[1][0].set_ylim(y1, y0); bare(ax[1][0])
+    for k in (0.5, 1.4):
+        ax[1][0].add_patch(plt.Circle((cx, cy), k * r, fill=False, edgecolor="white", linewidth=1.1, linestyle=(0, (4, 3))))
+    pts = z["points"]; ax[1][0].scatter(pts[:, 0], pts[:, 1], s=7, color=AQUA, linewidths=0, zorder=4)
+    ax[1][0].scatter([pts[best, 0]], [pts[best, 1]], s=70, facecolor="none", edgecolor=YELLOW, linewidth=2, zorder=5)
+    w = Wc[:, j]; tt = np.arange(len(w)) / fps
+    ax[1][1].plot(tt, w, color=BLUE, lw=1.8, marker="o", ms=2.5); ax[1][1].set_xlabel("Time (s)", fontsize=8); ax[1][1].set_ylabel("Width (pixels)", fontsize=8); ax[1][1].tick_params(labelsize=7.5)
+    ff, pp = periodogram(w, fps); ax[1][2].axvspan(*CARDIAC_BAND, color="#f0efec", lw=0); ax[1][2].plot(ff, pp, color=BLUE, lw=1.8)
+    ax[1][2].set_xlabel("Frequency (Hz)", fontsize=8); ax[1][2].set_ylabel("Normalised power", fontsize=8); ax[1][2].set_xlim(ff.min(), ff.max()); ax[1][2].set_ylim(0, 1); ax[1][2].tick_params(labelsize=7.5)
+    ax[1][2].text(np.mean(CARDIAC_BAND), 0.94, "cardiac band", ha="center", va="top", fontsize=7.5, color=INK2)
+    sc = m.scores(Wm.copy(), fps); peak, freq = band_peak(w, fps); bare(ax[1][3]); ax[1][3].set_xlim(0, 1); ax[1][3].set_ylim(0, 1)
+    ax[1][3].add_patch(plt.Rectangle((0.04, 0.12), 0.92, 0.76, facecolor="#f7f6f3", edgecolor=GRID, linewidth=1))
+    lines = [("Peak power", f"{sc['profile_peak_max']:.2f}"), ("Frequency", f"{freq:.2f} Hz"), ("Corrected score", f"{sc['profile_peak_fap']:.1f}"), ("Cross-sections", f"{int(ok.sum())}")]
+    for k, (name, val) in enumerate(lines):
+        ax[1][3].text(0.1, 0.76 - 0.17 * k, name, fontsize=7.6, color=INK2, va="center"); ax[1][3].text(0.92, 0.76 - 0.17 * k, val, fontsize=8.8, color=INK, va="center", ha="right", fontweight="bold")
+    titles = [["1  Video frames", "2  Vessel probability per frame", "3  Registered and fused map", "4  Temporal uncertainty"],
+              ["5  Cross-sections at the disc", "6  Width over time", "7  Periodogram", "8  Pulsation output"]]
+    for i in range(2):
+        for k in range(4):
+            ax[i][k].set_title(titles[i][k], fontsize=8.6)
+        for k in range(3):
+            fig.add_artist(ConnectionPatch((1.03, 0.5), (-0.05 if i == 0 or k == 2 else -0.27, 0.5), "axes fraction", "axes fraction", axesA=ax[i][k], axesB=ax[i][k + 1], arrowstyle="-|>", mutation_scale=11, color=INK2, lw=1.2))
+    fig.text(0.03, 0.965, "Vessel map", fontsize=10, fontweight="bold", color=INK, va="center"); fig.text(0.03, 0.485, "Venous pulsation", fontsize=10, fontweight="bold", color=INK, va="center")
     fig.savefig(Path(a.out) / "fig_overview.png"); plt.close(fig)
 
 
@@ -309,7 +349,7 @@ def main():
     ap.add_argument("which", nargs="+", choices=list(FIGS)); ap.add_argument("--out", default="results/rvd/figures")
     ap.add_argument("--test", default="results/rvd/video_final"); ap.add_argument("--transfer", default="results/rvd/video_transfer")
     ap.add_argument("--synthetic", default="results/synthetic/per_clip.csv"); ap.add_argument("--ablation", default="results/ablation/ablation.json")
-    ap.add_argument("--analysis", default="results/rvd/analysis"); ap.add_argument("--video", default="0130"); ap.add_argument("--bgr", action="store_true")
+    ap.add_argument("--analysis", default="results/rvd/analysis"); ap.add_argument("--video", default="0130"); ap.add_argument("--pipeline-video", default="0123"); ap.add_argument("--root", default="data/rvd"); ap.add_argument("--weights", default="runs_rvd/finetune/model.pt"); ap.add_argument("--threads", type=int, default=4); ap.add_argument("--bgr", action="store_true")
     a = ap.parse_args(); plt = style(); Path(a.out).mkdir(parents=True, exist_ok=True)
     for k in a.which:
         FIGS[k](a, plt)

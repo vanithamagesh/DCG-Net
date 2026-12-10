@@ -40,17 +40,16 @@ def strip(ax, groups, colors, log=False):
 
 
 def fig_registration(a, plt):
-    import csv
-    syn = list(csv.DictReader(open(a.synthetic)))
     tr = [r["transfer"] for r in rows_of(a.transfer) if r.get("transfer") and all(r["transfer"].get(k) for k in ("none", "ecc", "smc", "single"))]
     colors = [AQUA, ORANGE, BLUE, YELLOW]
-    fig, ax = plt.subplots(1, 2, figsize=(9.6, 2.9), gridspec_kw={"wspace": 0.42})
-    strip(ax[0], [("No registration", [float(r["noreg_median"]) for r in syn]), ("ECC stabilisation", [float(r["ecc_median"]) for r in syn]),
-                  ("Particle filter", [float(r["reg_median"]) for r in syn])], colors, log=True)
-    ax[0].set_xlabel("Median registration error per clip (pixels, log scale)"); ax[0].set_title(f"(a) Synthetic video, {len(syn)} clips")
-    strip(ax[1], [("No registration", [t["none"]["ap"] for t in tr]), ("ECC stabilisation", [t["ecc"]["ap"] for t in tr]),
+    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.2), gridspec_kw={"wspace": 0.3, "width_ratios": [1.45, 1]})
+    strip(ax[0], [("No registration", [t["none"]["ap"] for t in tr]), ("ECC stabilisation", [t["ecc"]["ap"] for t in tr]),
                   ("Particle filter", [t["smc"]["ap"] for t in tr]), ("Keyframe itself", [t["single"]["ap"] for t in tr])], colors)
-    ax[1].set_xlabel("Average precision of the transferred vessel map"); ax[1].set_title(f"(b) RVD test videos, label transfer, {len(tr)} videos"); ax[1].set_xlim(0, 1)
+    ax[0].set_xlabel("Average precision of the transferred vessel map"); ax[0].set_title(f"(a) Label transfer, {len(tr)} RVD test videos"); ax[0].set_xlim(0, 1)
+    e = np.array([t["ecc"]["ap"] for t in tr]); s = np.array([t["smc"]["ap"] for t in tr])
+    ax[1].plot([0, 1], [0, 1], color=INK2, lw=0.8, ls=(0, (4, 3))); ax[1].scatter(e, s, s=12, color=BLUE, alpha=0.65, linewidths=0)
+    ax[1].set_xlim(0, 1); ax[1].set_ylim(0, 1); ax[1].set_aspect("equal"); ax[1].set_xlabel("ECC stabilisation"); ax[1].set_ylabel("Particle filter")
+    ax[1].set_title(f"(b) Per video: better in {int((s > e).sum())} of {len(tr)}")
     fig.savefig(Path(a.out) / "fig_registration.png"); plt.close(fig)
 
 
