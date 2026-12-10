@@ -45,7 +45,8 @@ def run(a, rvd, device):
     def pred(frame):
         r = base_pred(frame); cache[id(frame)] = (r["mean"], r["var"]); return r
     out = Path(a.out); (out / "series").mkdir(parents=True, exist_ok=True)
-    finished = lambda: {json.loads(l)["video"] for l in open(out / "results.jsonl")} if (out / "results.jsonl").exists() else set()
+    read = lambda f: {json.loads(l)["video"] for l in open(out / f)} if (out / f).exists() else set()
+    finished = lambda: read("results.jsonl") | read("errors.jsonl")
     now = time.time()
     vids = [v for v in rvd.videos(a.split) if Path(rvd.video_path(v)).exists() and now - Path(rvd.video_path(v)).stat().st_mtime >= a.min_age][: a.limit]
     if a.shard:
@@ -67,7 +68,13 @@ def run(a, rvd, device):
         mask = read_mask(kf.mask, shape=frames[ref].shape[:2])
         cfg = V.SMCConfig(n_particles=a.particles, fps=fps / a.stride, device="cpu", seed=0)
         cache.clear()
-        res = V.VideoSMC(pred, cfg).run(frames, ref_idx=ref)
+        try:
+            res = V.VideoSMC(pred, cfg).run(frames, ref_idx=ref)
+        except Exception as e:
+            with open(out / "errors.jsonl", "a") as f:
+                f.write(json.dumps({"video": v, "svp": rvd.svp.get(v), "frames": len(frames), "error": repr(e)[:300]}) + "\n")
+            print("failed", v, repr(e)[:200], flush=True)
+            continue
         row = {"video": v, "svp": rvd.svp.get(v), "hospital": rvd.hospital.get(v), "device": rvd.device.get(v),
                "keyframe": kf.frame, "ref_index": ref, "frames": len(frames), "fps": fps, "stride": a.stride,
                "fused_frames": int(res["fused"].sum()), "rescued_frames": int(res["rescued"].sum()),
