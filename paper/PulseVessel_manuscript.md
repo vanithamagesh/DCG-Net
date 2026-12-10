@@ -1,5 +1,5 @@
 ---
-title: "Sequential Monte Carlo fusion of vessel probabilities and uncertainty-aware venous pulsation detection in handheld fundus video"
+title: "Sequential Monte Carlo registration and fusion of handheld fundus video for calibrated vessel maps and venous pulsation measurement"
 ---
 
 *Author names and affiliations: to be added by the authors.*
@@ -18,18 +18,19 @@ title: "Sequential Monte Carlo fusion of vessel probabilities and uncertainty-aw
 
 # 1. Introduction
 
-Handheld, smartphone-based fundus cameras make retinal examination possible outside the eye clinic, but their recordings are hard to analyse automatically. The frames are blurred, unevenly lit and partly out of view, and the retina moves continuously because both the hand and the eye move. Vessel segmentation networks trained on benchtop photographs lose accuracy on such data: the best published model reaches a mean intersection over union of 74% on the RVD handheld video benchmark [1].
+Handheld, smartphone-based fundus cameras make retinal examination possible outside the eye clinic, but their recordings are hard to analyse automatically. The frames are blurred, unevenly lit and partly out of view, and the retina moves continuously because both the hand and the eye move. Work on such recordings has so far treated them as collections of still images: on the RVD handheld video benchmark [1], segmentation networks are trained and scored on single annotated frames, and the rest of each video is not used.
 
 Video nevertheless carries information that a photograph cannot. Spontaneous retinal venous pulsation (SVP) is a rhythmic change in the calibre of the central retinal vein at the optic disc, locked to the cardiac cycle [2]. Its absence is associated with raised intracranial pressure and with glaucoma progression [2, 3]. SVP is assessed subjectively today, and agreement between observers is limited with handheld devices [34].
 
-Three gaps remain. First, segmentation ignores time: published RVD baselines segment each annotated frame independently [1]. Second, stabilisation of this kind of video has been assessed only by optical-flow variance and a user study [5], so its registration error is unknown. Third, SVP detection is a black box: video classifiers reach areas under the ROC curve of 0.52 to 0.66 on RVD [1], or 0.71 to 0.75 with a dedicated masking strategy on another split [4], and none of them measures the vein or states how certain the decision is.
+Three gaps remain. First, there is no accurate, validated way to register these videos: stabilisation of handheld fundus video has been assessed only by optical-flow variance and a user study [5], so its registration error is unknown. Second, without registration the frames cannot be combined, and single-frame vessel maps carry no measure of how far they can be trusted. Third, SVP detection is a black box: video classifiers reach areas under the ROC curve of 0.52 to 0.66 on RVD [1], or 0.71 to 0.75 with a dedicated masking strategy on another split [4], and none of them measures the vein or states how certain the decision is.
 
-This paper addresses the three gaps with Monte Carlo methods built around a compact segmentation network. We call the framework PulseVessel and its network PulseVessel-Net. The contributions are:
+This paper addresses the three gaps with sequential Monte Carlo methods that operate on the output of a segmentation network. We call the framework PulseVessel. It does not depend on a particular network; we use a compact one, PulseVessel-Net, and keyframe segmentation accuracy is not the aim of the work. The contributions are:
 
-1. **Uncertainty-aware registration and fusion.** An annealed particle filter registers every frame to a reference frame on the vessel probability maps themselves. The frames are fused with weights from frame quality and Monte Carlo dropout variance, and the fused map comes with two uncertainty maps.
-2. **A Monte Carlo simulator of handheld fundus video**, which supplies clips with known motion and pulsation, so that registration error can be measured.
-3. **Measurement-based SVP detection.** Vein width near the disc is followed through the video in repeated Monte Carlo draws, and a periodogram decides whether it oscillates at a cardiac frequency. The score needs no SVP labels. We show that such scores depend on clip length and give a correction without fitted parameters.
-4. **Evaluation on the official RVD split**, with pixel-level analyses of calibration and uncertainty and breakdowns by clinic, vessel width and clip length. Negative results are reported alongside the positive ones.
+1. **Vessel-based registration with measured accuracy.** An annealed particle filter registers every frame to a reference frame on the vessel probability maps themselves. We measure its error on simulated video with known motion and, on real video, with label transfer, a check against the expert annotations that any registration method can be scored with.
+2. **Calibrated fusion with uncertainty maps.** The registered frames are fused with weights from frame quality and Monte Carlo dropout variance. The fused map is better calibrated than a single frame and comes with uncertainty maps that locate its errors.
+3. **A Monte Carlo simulator of handheld fundus video**, which supplies clips with known motion and pulsation.
+4. **Measurement-based SVP detection.** Vein width near the disc is followed through the video in repeated Monte Carlo draws, and a periodogram decides whether it oscillates at a cardiac frequency. The score needs no SVP labels. We show that such scores depend on clip length and give a correction without fitted parameters.
+5. **Evaluation on the official RVD split**, with pixel-level analyses of calibration and uncertainty and breakdowns by clinic, vessel width and clip length. We also show that keyframe segmentation on RVD stays near 70% mIoU for networks from 5.9 to 107 million parameters, whatever the resolution or pretraining; only the largest published model, with 216 million parameters, exceeds it. Negative results are reported alongside the positive ones.
 
 # 2. Related work
 
