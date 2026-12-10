@@ -1,9 +1,11 @@
 import argparse
 import json
+import os
 import sys
 import warnings
 from pathlib import Path
 
+os.environ.setdefault("OMP_NUM_THREADS", "1")
 import numpy as np
 from scipy.ndimage import median_filter
 
