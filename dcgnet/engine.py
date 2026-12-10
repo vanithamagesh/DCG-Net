@@ -13,9 +13,9 @@ from torch.utils.data import DataLoader
 
 from .data import Patches
 from .losses import dcgnet_loss
-from .model import DCGNet, count_parameters
+from .model import build_model, count_parameters
 
-DEFAULT_CFG = dict(width=32, patch=384, batch=4, steps=6000, lr=1e-3, val_every=1000, workers=2, seed=1, p_drop=0.0, init=None)
+DEFAULT_CFG = dict(width=32, patch=384, batch=4, steps=6000, lr=1e-3, val_every=1000, workers=2, seed=1, p_drop=0.0, init=None, arch=None, pretrained=True)
 
 
 @torch.inference_mode()
@@ -72,7 +72,7 @@ def best_threshold(probs, cases, lo=0.30, hi=0.70):
 def train(cfg, train_cases, val_cases, out_dir, device, log=print, dataset=None):
     cfg = dict(DEFAULT_CFG, **cfg); out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     torch.manual_seed(cfg["seed"]); np.random.seed(cfg["seed"]); random.seed(cfg["seed"])
-    model = DCGNet(cfg["width"], p_drop=cfg["p_drop"])
+    model = build_model(cfg, pretrained=cfg["pretrained"])
     if cfg["init"]:
         model.load_state_dict(torch.load(cfg["init"], map_location="cpu", weights_only=False)["model"])
     model = model.to(device); ema = copy.deepcopy(model).eval()

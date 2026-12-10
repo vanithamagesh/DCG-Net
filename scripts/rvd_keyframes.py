@@ -44,7 +44,7 @@ def load_cases(rvd, split, max_side, limit=None):
 def finetune(a, rvd, device):
     va = load_cases(rvd, "validation", a.max_side, a.limit)
     cfg = dict(steps=a.steps, p_drop=a.p_drop, init=a.init, seed=a.seed, workers=a.workers, batch=a.batch,
-               patch=a.patch, val_every=a.val_every, lr=a.lr)
+               patch=a.patch, val_every=a.val_every, lr=a.lr, arch=a.arch, pretrained=not a.no_pretrained)
     if a.cache:
         kfs = rvd.keyframes("training")[: a.limit]
         prefix = build_cache(rvd, kfs, a.max_side, Path(a.cache) / f"training_{a.max_side}_{len(kfs)}", a.cache_procs)
@@ -136,6 +136,8 @@ def main():
     ap.add_argument("--p-drop", type=float, default=0.1); ap.add_argument("--patch", type=int, default=256)
     ap.add_argument("--batch", type=int, default=4); ap.add_argument("--val-every", type=int, default=250)
     ap.add_argument("--workers", type=int, default=2); ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--arch", help="decoder:encoder of segmentation_models_pytorch, for example Unet:tu-convnext_small; default is the PulseVessel network")
+    ap.add_argument("--no-pretrained", action="store_true")
     ap.add_argument("--weights", nargs="*"); ap.add_argument("--split", default="testing")
     ap.add_argument("--mode", default="tta", choices=["tta", "plain", "mc"]); ap.add_argument("--mc", type=int, default=8)
     ap.add_argument("--limit", type=int); ap.add_argument("--lazy", action="store_true"); ap.add_argument("--cache"); ap.add_argument("--cache-procs", type=int, default=2); ap.add_argument("--ensemble", action="store_true"); ap.add_argument("--threads", type=int, default=4)
