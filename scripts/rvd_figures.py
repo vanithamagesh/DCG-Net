@@ -71,14 +71,22 @@ def fig_svp(a, plt):
     import rvd_svp_profiles as m
     from sklearn.metrics import roc_auc_score, roc_curve
     from dcgvideo.svp.spectral import CARDIAC_BAND, band_peak, periodogram
-    rows = m.load(a.test); y = np.array([r["svp"] for r in rows]); s = np.array([r["profile_peak_max"] for r in rows], float)
-    s = np.nan_to_num(s, nan=np.nanmin(s))
-    fig, ax = plt.subplots(1, 2, figsize=(9.6, 3.1), gridspec_kw={"wspace": 0.3, "width_ratios": [1.25, 1]})
-    strip(ax[0], [(f"SVP present ({int(y.sum())})", s[y == 1]), (f"SVP absent ({int((1 - y).sum())})", s[y == 0])], [BLUE, ORANGE])
-    ax[0].set_xlabel("Per-cross-section pulsation score (maximum cardiac-band peak power)"); ax[0].set_title("(a) Score by label, 118 RVD test videos")
-    fpr, tpr, _ = roc_curve(y, s); ax[1].plot(fpr, tpr, color=BLUE, lw=2); ax[1].plot([0, 1], [0, 1], color=INK2, lw=0.8, ls=(0, (4, 3)))
-    ax[1].set_xlabel("False positive rate"); ax[1].set_ylabel("True positive rate"); ax[1].set_aspect("equal"); ax[1].set_xlim(0, 1); ax[1].set_ylim(0, 1)
-    ax[1].set_title(f"(b) ROC curve, AUC {roc_auc_score(y, s):.2f}")
+    rows = m.load(a.test); y = np.array([r["svp"] for r in rows]); fr = np.array([r["frames"] for r in rows])
+    raw = np.array([r["profile_peak_max"] for r in rows], float); cor = np.array([r["profile_peak_fap"] for r in rows], float)
+    ok = np.isfinite(raw); raw = np.nan_to_num(raw, nan=np.nanmin(raw)); cor = np.nan_to_num(cor, nan=np.nanmin(cor))
+    fig = plt.figure(figsize=(9.6, 3.2)); ax = [fig.add_axes(r) for r in ([0.065, 0.17, 0.25, 0.68], [0.45, 0.17, 0.25, 0.68], [0.775, 0.17, 0.205, 0.68])]
+    rng = np.random.default_rng(0); jit = rng.uniform(-0.6, 0.6, len(fr))
+    for lab, color, name in ((0, ORANGE, "SVP absent"), (1, BLUE, "SVP present")):
+        sel = ok & (y == lab); ax[0].scatter(fr[sel] + jit[sel], raw[sel], s=11, color=color, alpha=0.65, linewidths=0, label=name)
+    ax[0].set_xlabel("Frames in the clip"); ax[0].set_ylabel("Maximum peak power (Equation 16)"); ax[0].set_title("(a) Uncorrected score and clip length")
+    ax[0].legend(frameon=False, fontsize=8, loc="upper right", handletextpad=0.2)
+    strip(ax[1], [(f"SVP present ({int(y.sum())})", cor[y == 1]), (f"SVP absent ({int((1 - y).sum())})", cor[y == 0])], [BLUE, ORANGE])
+    ax[1].set_xlabel("−log₁₀ false-alarm probability (Equation 21)"); ax[1].set_title("(b) Corrected score by label")
+    for s, color, name in ((cor, BLUE, "Length-corrected"), (raw, YELLOW, "Uncorrected")):
+        fpr, tpr, _ = roc_curve(y, s); ax[2].plot(fpr, tpr, color=color, lw=2, label=f"{name}, AUC {roc_auc_score(y, s):.2f}")
+    ax[2].plot([0, 1], [0, 1], color=INK2, lw=0.8, ls=(0, (4, 3)))
+    ax[2].set_xlabel("False positive rate"); ax[2].set_ylabel("True positive rate"); ax[2].set_xlim(0, 1); ax[2].set_ylim(0, 1)
+    ax[2].legend(frameon=False, fontsize=7.5, loc="lower right"); ax[2].set_title("(c) ROC curves")
     fig.savefig(Path(a.out) / "fig_svp_roc.png"); plt.close(fig)
     meta = {r["video"]: r for r in rows_of(a.test)}
     fig, ax = plt.subplots(2, 2, figsize=(9.6, 4.4), gridspec_kw={"wspace": 0.22, "hspace": 0.55})
