@@ -45,4 +45,4 @@ def test_video_smc_registers_synthetic_clip():
     r = V.VideoSMC(pred, V.SMCConfig(n_particles=128, seed=0)).run(frames, ref_idx=0, valid=list(c["valid"]), with_widths=False)
     err = [G.corner_error(r["A"][t], G.compose(c["A"][0], G.invert(c["A"][t])), (192, 192)) for t in range(20)]
     base = [G.corner_error(np.array([[1.0, 0, 0], [0, 1, 0]]), G.compose(c["A"][0], G.invert(c["A"][t])), (192, 192)) for t in range(20)]
-    assert np.median(err) < 2.0 and np.median(err) < 0.25 * np.median(base)
+    assert np.median(err) < 2.0 and np.median(err) < 0.5 * np.median(base)

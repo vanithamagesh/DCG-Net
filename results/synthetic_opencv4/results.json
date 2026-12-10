@@ -1,0 +1,44 @@
+{
+  "predictor": "oracle (blurred ground truth + noise + missed segments, 8 samples)",
+  "clips": 40,
+  "frames_per_clip": 75,
+  "frame_size": 256,
+  "particles": 256,
+  "registration": {
+    "median_err_px": 1.0716507406104163,
+    "p90_err_px": 2.166982058276913,
+    "frames_within_2px": 0.791554054054054,
+    "no_registration_median_px": 18.218046535270815,
+    "clips_with_median_err_le_2px": 0.9,
+    "ecc_median_err_px": 4.691280638587627,
+    "ecc_p90_err_px": 12.080816978514697,
+    "ecc_frames_within_2px": 0.25270270270270273,
+    "ecc_clips_with_median_err_le_2px": 0.2
+  },
+  "segmentation": {
+    "ap_single": 0.9739640550470081,
+    "ap_fused": 0.9781824282135965,
+    "ap_stab": 0.837260939305866,
+    "best_dice_stab": 0.7758493144996292,
+    "fused_better_than_stab_fraction": 0.95,
+    "fused_better_ap_fraction": 0.825,
+    "best_dice_single": 0.916083503853287,
+    "best_dice_fused": 0.9219259549249859
+  },
+  "uncertainty": {
+    "error_detection_auroc_temporal": 0.9520425157465301,
+    "error_detection_auroc_epistemic": 0.9463749560958682
+  },
+  "svp": {
+    "auroc": 0.815,
+    "auroc_95ci": [
+      0.6588494791666667,
+      0.9437340153452685
+    ],
+    "brier": 0.1628259162711618,
+    "ece": 0.13441947600461598,
+    "accuracy_at_0.5": 0.8,
+    "heart_rate_abs_err_hz_median": 0.06501698921006804
+  },
+  "seconds_per_clip": 4.295
+}
