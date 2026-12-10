@@ -1,0 +1,50 @@
+{
+ "source": "test-set table printed by the Colab notebook (rvd_keyframes.py eval --mode tta --max-side 1024), values rounded to two decimals as displayed",
+ "images": 236,
+ "models": {
+  "hires_seed1": {
+   "mIoU": 70.05,
+   "mAcc": 80.91,
+   "mFscore": 79.34,
+   "vessel_F1": 60.18,
+   "auc_percent": 95.23,
+   "cldice_percent": 59.72,
+   "ece_rounded": 0.02,
+   "threshold": 0.42
+  },
+  "hires_seed2": {
+   "mIoU": 70.04,
+   "mAcc": 80.95,
+   "mFscore": 79.34,
+   "vessel_F1": 60.18,
+   "auc_percent": 95.24,
+   "cldice_percent": 59.75,
+   "ece_rounded": 0.02,
+   "threshold": 0.42
+  },
+  "hires_seed3": {
+   "mIoU": 70.04,
+   "mAcc": 80.89,
+   "mFscore": 79.34,
+   "vessel_F1": 60.17,
+   "auc_percent": 95.23,
+   "cldice_percent": 59.65,
+   "ece_rounded": 0.02,
+   "threshold": 0.42
+  }
+ },
+ "mean_of_three": {
+  "mIoU": 70.04,
+  "mAcc": 80.92,
+  "mFscore": 79.34,
+  "vessel_F1": 60.18,
+  "auc_percent": 95.23,
+  "cldice_percent": 59.71
+ },
+ "sd_of_three": {
+  "mIoU": 0.006,
+  "mAcc": 0.031,
+  "mFscore": 0.0,
+  "vessel_F1": 0.006
+ }
+}
