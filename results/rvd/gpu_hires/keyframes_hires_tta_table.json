@@ -46,5 +46,16 @@
   "mAcc": 0.031,
   "mFscore": 0.0,
   "vessel_F1": 0.006
+ },
+ "mean_of_three_exact": {
+  "mIoU": 70.043,
+  "mAcc": 80.915,
+  "mFscore": 79.34,
+  "vessel_F1": 60.179,
+  "auc": 0.9523,
+  "cldice": 0.5971,
+  "ece": 0.0205,
+  "sd_mIoU": 0.0025,
+  "note": "means of the unrounded values in keyframes_hires_full.json; mAcc rounds to 80.91"
  }
 }
