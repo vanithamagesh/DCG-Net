@@ -40,16 +40,19 @@ Keyframe vessels predicted from the other frames only. Mean over all 118 test vi
 
 The particle filter is better than ECC in 116 of 118 videos on average precision. Validation, 32 videos, average precision: 0.246, 0.445, 0.649, 0.706.
 
-## SVP recognition, 118 test videos (`svp_profiles_final_all118.json`)
+## SVP recognition, 118 test videos (`svp_profiles_final_all118.json`, `svp_profiles_corrected_all118.json`)
 
 | Method | AUROC (95% CI) |
 |---|---|
 | Median over Monte Carlo draws, training-free | 0.46 (0.35 to 0.56) |
 | Logistic regression fitted on validation videos | 0.45 (0.35 to 0.57) |
-| Per-cross-section maximum, chosen on validation, training-free | 0.66 (0.56 to 0.76) |
+| Per-cross-section maximum, chosen on validation, training-free (pre-specified) | 0.66 (0.56 to 0.76) |
+| Per-cross-section maximum corrected for clip length (false-alarm probability), chosen on validation, added after a first look at the test results | 0.72 (0.63 to 0.81) |
 | Best published on the official split (VTN, trained on SVP labels) | 0.656 |
 
-At the validation threshold: accuracy 55.9%, recall 38.2%, specificity 80.0%.
+At the validation threshold: pre-specified score accuracy 55.9%, recall 38.2%, specificity 80.0%; length-corrected score accuracy 61.9%, recall 41.2%, specificity 90.0%.
+
+The uncorrected score falls with the number of frames (rank correlation -0.53). On the 102 videos of at least 24 frames the corrected score reaches 0.75 (0.66 to 0.84) (`svp_profiles_corrected_min24.json`).
 
 Figures: `figures/`. Reproduce with `scripts/rvd_video.py`, `scripts/rvd_svp_profiles.py` and `scripts/rvd_figures.py`.
 
