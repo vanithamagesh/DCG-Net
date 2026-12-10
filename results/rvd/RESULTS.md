@@ -9,6 +9,7 @@ All numbers are measured on the official RVD split with the code in this reposit
 | Trained on DRIVE only (no RVD training) | 65.58 | 75.34 | 74.84 |
 | Trained on CHASE_DB1 only (no RVD training) | 66.70 | 77.21 | 76.03 |
 | Fine-tuned on RVD, flip averaging | 69.60 | 80.48 | 78.92 |
+| Fine-tuned on RVD at 1,024 px on a GPU, mean of three runs (`gpu_hires/keyframes_hires_tta_table.json`) | 70.04 | 80.92 | 79.34 |
 | Fine-tuned on RVD, 8 Monte Carlo dropout passes | 69.50 | 80.63 | 78.83 |
 | Best published (Mask2Former Swin-L) | 74.09 | 78.70 | 80.63 |
 
@@ -66,4 +67,4 @@ Keyframes, 236 test keyframes at 512 px: per-image F1 median 59.0% (10th to 90th
 
 Video, 40 test videos (39 drawn at random and the example video), pooled over pixels: calibration error in 20 bins 0.0179 single frame, 0.0143 particle-filter fusion, 0.0097 stabilise-then-fuse. The gain of fusion is in the pixels with probability above 0.5 (overconfidence 0.21 for the single frame, 0.16 after fusion).
 
-GPU training at 1024 px (three seeds, `gpu_hires/training_log.json`): validation F1 62.90, 62.92, 62.96%, against 62.17% for the CPU model at 512 px. Test results are pending.
+GPU training at 1024 px (three seeds, `gpu_hires/training_log.json`): validation F1 62.90, 62.92, 62.96%, against 62.17% for the CPU model at 512 px. Test results: 70.05, 70.04 and 70.04% mIoU.
