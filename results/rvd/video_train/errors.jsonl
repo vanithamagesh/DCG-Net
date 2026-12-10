@@ -1,0 +1,1 @@
+{"video": "0009", "svp": 1, "frames": 64, "error": "_LinAlgError('linalg.inv: (Batch element 0): The diagonal element 1 is zero, the inversion could not be completed because the input matrix is singular.')"}
