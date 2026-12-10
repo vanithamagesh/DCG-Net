@@ -12,8 +12,10 @@ PARTS = [f"videos_part{i}.zip" for i in range(10)]
 
 
 def download(name, dest):
+    print(f"downloading {name} from Zenodo (no progress is shown until it finishes)", flush=True)
     for _ in range(6):
         if subprocess.call(["curl", "-sS", "-L", "-C", "-", "--retry", "5", "-o", str(dest), URL.format(name)]) == 0:
+            print(f"downloaded {name}: {os.path.getsize(dest) / 1e9:.2f} GB", flush=True)
             return True
     return False
 
