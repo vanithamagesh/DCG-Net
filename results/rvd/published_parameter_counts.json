@@ -1,0 +1,17 @@
+{
+ "note": "Parameter counts in millions. Mask2Former: counted by building the reference configuration (hidden size 256, 6 pixel-decoder layers, 10 decoder layers, 100 queries, 200 for Swin-L) with random weights in the transformers library. DeepLabV3: mmsegmentation configurations, approximate (ResNet values from the layer sizes, UNet value from memory). PulseVessel-Net: counted from this repository. The RVD paper is not the source of these counts.",
+ "Mask2Former": {
+  "ResNet50": 44.0,
+  "ResNet101": 63.0,
+  "Swin-T": 47.4,
+  "Swin-S": 68.7,
+  "Swin-B": 106.9,
+  "Swin-L": 215.5
+ },
+ "DeepLabV3": {
+  "UNet": 29,
+  "ResNet50": 68,
+  "ResNet101": 87
+ },
+ "PulseVessel-Net": 5.9
+}
