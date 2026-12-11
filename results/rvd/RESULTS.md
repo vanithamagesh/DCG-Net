@@ -70,3 +70,11 @@ Keyframes, 236 test keyframes at 512 px: per-image F1 median 59.0% (10th to 90th
 Video, 40 test videos (39 drawn at random and the example video), pooled over pixels: calibration error in 20 bins 0.0179 single frame, 0.0143 particle-filter fusion, 0.0097 stabilise-then-fuse. The gain of fusion is in the pixels with probability above 0.5 (overconfidence 0.21 for the single frame, 0.16 after fusion).
 
 GPU training at 1024 px (three seeds, `gpu_hires/training_log.json`): validation F1 62.90, 62.92, 62.96%, against 62.17% for the CPU model at 512 px. Test results: 70.05, 70.04 and 70.04% mIoU.
+
+## Learned SVP classifier (training videos, pre-specified protocol)
+
+Training: 484 of 485 training videos (registration failed on 0009), 253 with SVP; 22 pipeline features, clinic and device excluded.
+Selection by 5 x 5-fold cross-validation on training only: logistic regression AUROC 0.652 (SD 0.014), gradient boosting 0.640 (SD 0.022); logistic selected, threshold 0.582 (balanced accuracy on out-of-fold predictions).
+Validation (32 videos, independent check): AUROC 0.854 (0.692 to 0.980), accuracy 75.0%, recall 46.2%, specificity 94.7%.
+Test (118 videos, scored once): AUROC 0.675 (0.578 to 0.767); 102 clips of at least three seconds 0.718 (0.624 to 0.809); accuracy 61.9%, recall 35.3%, specificity 98.0%, precision 96.0% (25 flagged, 24 correct).
+Largest coefficients: despiked_fap and profile_peak_fap (the length-corrected scores). Full output in results/rvd/svp_learned.json.
