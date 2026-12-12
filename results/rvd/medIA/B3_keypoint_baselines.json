@@ -1,0 +1,279 @@
+{
+  "videos": 2,
+  "region": "intersection of the covered regions of all methods",
+  "methods": {
+    "pf": {
+      "ap": 0.5610501879727867,
+      "dice": 0.5519404851784018,
+      "cldice": 0.6216629364367605,
+      "auc": 0.9541747110717638,
+      "failure_fraction": 0.0,
+      "median_step_px": 0.6380202692893768,
+      "gate_rejected_fraction": 0.0
+    },
+    "pf_uniform": {
+      "ap": 0.5609049913841586,
+      "dice": 0.5514072624482665,
+      "cldice": 0.6196550492053813,
+      "auc": 0.9541269944806567,
+      "failure_fraction": 0.0,
+      "median_step_px": 0.6302062835241398,
+      "gate_rejected_fraction": 0.0
+    },
+    "ecc": {
+      "ap": 0.4849539311023249,
+      "dice": 0.5206779986505231,
+      "cldice": 0.5635132361091885,
+      "auc": 0.9450859911173657,
+      "failure_fraction": 0.0,
+      "median_step_px": 0.5924310885592865
+    },
+    "icp": {
+      "ap": 0.5499108855066996,
+      "dice": 0.5483252859462315,
+      "cldice": 0.6147283561769876,
+      "auc": 0.9537037872205036,
+      "failure_fraction": 0.0,
+      "median_step_px": 0.893134708663275
+    },
+    "sift": {
+      "ap": 0.5348607952929291,
+      "dice": 0.5421082593836549,
+      "cldice": 0.6097742075912269,
+      "auc": 0.9489940401147534,
+      "failure_fraction": 0.0,
+      "median_step_px": 4.085803483164369
+    },
+    "none": {
+      "ap": 0.18704851662856847,
+      "dice": 0.20928370356998688,
+      "cldice": 0.195510807148032,
+      "auc": 0.8138334416782047,
+      "failure_fraction": 0.0,
+      "median_step_px": null
+    },
+    "single": {
+      "ap": 0.5781452744491196,
+      "dice": 0.5601439846781504,
+      "cldice": 0.6392306906654364,
+      "auc": 0.9550925602931957,
+      "failure_fraction": null,
+      "median_step_px": null
+    }
+  },
+  "paired_vs_pf": {
+    "ap_pf_minus_pf_uniform": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5610501879727867,
+      "mean_b": 0.5609049913841586,
+      "mean_difference": 0.0001451965886280493,
+      "ci95_patient_clustered": [
+        -0.0014417150292697078,
+        0.0017321082065258064
+      ],
+      "ci95_video": [
+        -0.0014417150292697078,
+        0.0017321082065258064
+      ],
+      "a_better_fraction": 0.5,
+      "wilcoxon_p": null
+    },
+    "dice_pf_minus_pf_uniform": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5519404851784018,
+      "mean_b": 0.5514072624482665,
+      "mean_difference": 0.0005332227301352299,
+      "ci95_patient_clustered": [
+        0.00011001079418226922,
+        0.0009564346660881906
+      ],
+      "ci95_video": [
+        0.00011001079418226922,
+        0.0009564346660881906
+      ],
+      "a_better_fraction": 1.0,
+      "wilcoxon_p": null
+    },
+    "ap_pf_minus_ecc": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5610501879727867,
+      "mean_b": 0.4849539311023249,
+      "mean_difference": 0.07609625687046181,
+      "ci95_patient_clustered": [
+        0.057089859373129714,
+        0.09510265436779392
+      ],
+      "ci95_video": [
+        0.057089859373129714,
+        0.09510265436779392
+      ],
+      "a_better_fraction": 1.0,
+      "wilcoxon_p": null
+    },
+    "dice_pf_minus_ecc": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5519404851784018,
+      "mean_b": 0.5206779986505231,
+      "mean_difference": 0.03126248652787869,
+      "ci95_patient_clustered": [
+        0.024539468650917495,
+        0.03798550440483989
+      ],
+      "ci95_video": [
+        0.024539468650917495,
+        0.03798550440483989
+      ],
+      "a_better_fraction": 1.0,
+      "wilcoxon_p": null
+    },
+    "ap_pf_minus_icp": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5610501879727867,
+      "mean_b": 0.5499108855066996,
+      "mean_difference": 0.011139302466086992,
+      "ci95_patient_clustered": [
+        0.008547946680896812,
+        0.013730658251277172
+      ],
+      "ci95_video": [
+        0.008547946680896812,
+        0.013730658251277172
+      ],
+      "a_better_fraction": 1.0,
+      "wilcoxon_p": null
+    },
+    "dice_pf_minus_icp": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5519404851784018,
+      "mean_b": 0.5483252859462315,
+      "mean_difference": 0.0036151992321702964,
+      "ci95_patient_clustered": [
+        0.0031449569521485587,
+        0.004085441512192034
+      ],
+      "ci95_video": [
+        0.0031449569521485587,
+        0.004085441512192034
+      ],
+      "a_better_fraction": 1.0,
+      "wilcoxon_p": null
+    },
+    "ap_pf_minus_sift": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5610501879727867,
+      "mean_b": 0.5348607952929291,
+      "mean_difference": 0.02618939267985762,
+      "ci95_patient_clustered": [
+        -0.0041699463411273285,
+        0.05654873170084257
+      ],
+      "ci95_video": [
+        -0.0041699463411273285,
+        0.05654873170084257
+      ],
+      "a_better_fraction": 0.5,
+      "wilcoxon_p": null
+    },
+    "dice_pf_minus_sift": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5519404851784018,
+      "mean_b": 0.5421082593836549,
+      "mean_difference": 0.009832225794746852,
+      "ci95_patient_clustered": [
+        0.0020145766493547823,
+        0.01764987494013892
+      ],
+      "ci95_video": [
+        0.0020145766493547823,
+        0.01764987494013892
+      ],
+      "a_better_fraction": 1.0,
+      "wilcoxon_p": null
+    },
+    "ap_pf_minus_none": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5610501879727867,
+      "mean_b": 0.18704851662856847,
+      "mean_difference": 0.37400167134421824,
+      "ci95_patient_clustered": [
+        0.21763277034841733,
+        0.5303705723400192
+      ],
+      "ci95_video": [
+        0.21763277034841733,
+        0.5303705723400192
+      ],
+      "a_better_fraction": 1.0,
+      "wilcoxon_p": null
+    },
+    "dice_pf_minus_none": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5519404851784018,
+      "mean_b": 0.20928370356998688,
+      "mean_difference": 0.34265678160841484,
+      "ci95_patient_clustered": [
+        0.2023984422758705,
+        0.48291512094095923
+      ],
+      "ci95_video": [
+        0.2023984422758705,
+        0.48291512094095923
+      ],
+      "a_better_fraction": 1.0,
+      "wilcoxon_p": null
+    },
+    "ap_pf_minus_single": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5610501879727867,
+      "mean_b": 0.5781452744491196,
+      "mean_difference": -0.01709508647633287,
+      "ci95_patient_clustered": [
+        -0.0401790988820378,
+        0.005988925929372058
+      ],
+      "ci95_video": [
+        -0.0401790988820378,
+        0.005988925929372058
+      ],
+      "a_better_fraction": 0.5,
+      "wilcoxon_p": null
+    },
+    "dice_pf_minus_single": {
+      "videos": 2,
+      "proxy_patients": 2,
+      "mean_a": 0.5519404851784018,
+      "mean_b": 0.5601439846781504,
+      "mean_difference": -0.008203499499748579,
+      "ci95_patient_clustered": [
+        -0.013218847643534537,
+        -0.0031881513559626207
+      ],
+      "ci95_video": [
+        -0.013218847643534537,
+        -0.0031881513559626207
+      ],
+      "a_better_fraction": 0.0,
+      "wilcoxon_p": null
+    }
+  },
+  "seconds_per_video": {
+    "predict": 269.2,
+    "pf": 8.3,
+    "pf_uniform": 8.1,
+    "ecc": 1.6,
+    "icp": 0.35,
+    "sift": 3.9499999999999997
+  },
+  "run_time_analysis_seconds": 0.9
+}
