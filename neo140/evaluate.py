@@ -102,6 +102,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', required=True); ap.add_argument('--runs', required=True, nargs='+')
     ap.add_argument('--out', required=True); ap.add_argument('--boot', type=int, default=1000)
+    ap.add_argument('--ref', default='full', help='model the bootstrap compares against')
     ap.add_argument('--flags', help="CSV with 'name', optional 'exclude' and boolean subset columns")
     a = ap.parse_args()
     D = torch.load(a.data, weights_only=False)
@@ -155,19 +156,20 @@ def main():
     # bootstrap differences vs full model
     rng = np.random.default_rng(0)
     comps = {}
-    if 'full' in preds:
-        for other in [k for k in preds if k != 'full']:
+    R = a.ref
+    if R in preds:
+        for other in [k for k in preds if k != R]:
             for s in [x for x in ['all_test', 'window_70_280m', 'with_colours', 'window_with_colours', 'with_ztf_detections', 'spitzer_verified'] if x in subsets]:
                 I = subsets[s]; d_nll, d_rec, d_auc = [], [], []
                 for _ in range(a.boot):
                     J = rng.choice(I, len(I))
-                    mf, mo = metrics(preds['full'], logD, s_lab, J), metrics(preds[other], logD, s_lab, J)
+                    mf, mo = metrics(preds[R], logD, s_lab, J), metrics(preds[other], logD, s_lab, J)
                     d_nll.append(mo['nll'] - mf['nll'])
                     if 'recall_at_fpr10' in mf and 'recall_at_fpr10' in mo:
                         d_rec.append(mf['recall_at_fpr10'] - mo['recall_at_fpr10'])
                         d_auc.append(mf['auc'] - mo['auc'])
                 ci = lambda x: [float(np.percentile(x, 2.5)), float(np.percentile(x, 50)), float(np.percentile(x, 97.5))] if x else None
-                comps[f'full_vs_{other}:{s}'] = dict(nll_gain=ci(d_nll), recall_gain_per100=ci([100 * x for x in d_rec]),
+                comps[f'{R}_vs_{other}:{s}'] = dict(nll_gain=ci(d_nll), recall_gain_per100=ci([100 * x for x in d_rec]),
                                                      auc_gain=ci(d_auc))
     json.dump(dict(metrics=table, bootstrap_vs_full=comps,
                    n_seeds={k: v.get('n_seeds', 0) for k, v in preds.items()}), open(a.out, 'w'), indent=1)

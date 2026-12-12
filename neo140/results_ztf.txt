@@ -1,0 +1,103 @@
+excluding 3 test objects flagged in /tmp/claude-0/s/627097296596/scratchpad/out/test_flags.csv
+
+== all_test
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                882         -0.022          0.237          0.378          0.979          0.935          0.025          0.024
+pop_mixture               882         -0.056          0.236          0.431          0.979          0.935          0.023          0.025
+avgcol_gbm                882         -0.094          0.215          0.342          0.981          0.947          0.021          0.024
+catonly_full              882         -0.185          0.213          0.350          0.980          0.934          0.020          0.021
+ztf_full                  882         -0.175          0.215          0.360          0.977          0.927          0.022          0.025
+ztf_no_pretrain            882         -0.127          0.224          0.404          0.980          0.935          0.021          0.022
+orbit_only                882         -0.154          0.217          0.399          0.980          0.940          0.021          0.027
+
+== window_70_280m
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                178         -0.146          0.201          0.424          0.870          0.723          0.084          0.101
+pop_mixture               178         -0.174          0.216          0.486          0.870          0.723          0.083          0.117
+avgcol_gbm                178         -0.071          0.220          0.423          0.873          0.615          0.080          0.123
+catonly_full              178         -0.188          0.193          0.376          0.888          0.700          0.075          0.117
+ztf_full                  178         -0.120          0.209          0.434          0.879          0.685          0.085          0.143
+ztf_no_pretrain            178         -0.152          0.212          0.473          0.882          0.700          0.078          0.115
+orbit_only                178         -0.152          0.206          0.488          0.886          0.715          0.081          0.136
+
+== with_colours
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                452         -0.180          0.191          0.353          0.990          0.979          0.010          0.013
+pop_mixture               452         -0.222          0.204          0.435          0.990          0.979          0.011          0.019
+avgcol_gbm                452         -0.225          0.182          0.314          0.986          0.956          0.012          0.015
+catonly_full              452         -0.342          0.177          0.298          0.984          0.968          0.011          0.022
+ztf_full                  452         -0.335          0.179          0.296          0.985          0.965          0.013          0.023
+ztf_no_pretrain            452         -0.268          0.193          0.375          0.988          0.965          0.011          0.020
+orbit_only                452         -0.275          0.187          0.382          0.987          0.965          0.013          0.021
+
+== window_with_colours
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                 78         -0.170          0.194          0.471          0.918          0.762          0.053          0.089
+pop_mixture                78         -0.199          0.225          0.597          0.918          0.762          0.059          0.115
+avgcol_gbm                 78         -0.027          0.231          0.543          0.884          0.714          0.067          0.099
+catonly_full               78         -0.190          0.194          0.391          0.898          0.794          0.059          0.137
+ztf_full                   78         -0.152          0.206          0.462          0.905          0.778          0.072          0.150
+ztf_no_pretrain             78         -0.224          0.208          0.513          0.923          0.810          0.059          0.115
+orbit_only                 78         -0.137          0.218          0.582          0.920          0.762          0.069          0.136
+
+== no_colours
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                430          0.145          0.277          0.422          0.970          0.898          0.040          0.053
+pop_mixture               430          0.119          0.265          0.421          0.970          0.898          0.037          0.047
+avgcol_gbm                430          0.044          0.244          0.386          0.975          0.933          0.030          0.045
+catonly_full              430         -0.019          0.245          0.396          0.974          0.928          0.029          0.026
+ztf_full                  430         -0.007          0.248          0.417          0.972          0.925          0.031          0.029
+ztf_no_pretrain            430          0.021          0.252          0.438          0.972          0.904          0.030          0.032
+orbit_only                430         -0.026          0.245          0.414          0.974          0.920          0.030          0.035
+
+== spitzer_verified
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                 68         -0.178          0.187          0.448          1.000          1.000          0.006          0.023
+pop_mixture                68         -0.208          0.220          0.597          1.000          1.000          0.009          0.030
+avgcol_gbm                 68         -0.178          0.196          0.382          1.000          1.000          0.008          0.028
+catonly_full               68         -0.304          0.183          0.420          1.000          1.000          0.011          0.033
+ztf_full                   68         -0.334          0.185          0.368          1.000          1.000          0.012          0.033
+ztf_no_pretrain             68         -0.218          0.213          0.548          1.000          1.000          0.010          0.032
+orbit_only                 68         -0.278          0.198          0.485          1.000          1.000          0.010          0.032
+
+== spitzer_verified_70_280m
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                  9         -0.040          0.230          0.741          1.000          1.000          0.040          0.149
+pop_mixture                 9         -0.098          0.273          0.921          1.000          1.000          0.054          0.189
+avgcol_gbm                  9          0.380          0.312          1.177          1.000          1.000          0.057          0.189
+catonly_full                9          0.327          0.277          0.857          1.000          1.000          0.078          0.217
+ztf_full                    9          0.274          0.285          0.917          1.000          1.000          0.083          0.219
+ztf_no_pretrain              9         -0.008          0.279          0.900          1.000          1.000          0.067          0.203
+orbit_only                  9          0.090          0.272          0.861          1.000          1.000          0.067          0.206
+
+== with_ztf_detections
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                271         -0.180          0.193          0.366          0.995          0.985          0.006          0.010
+pop_mixture               271         -0.225          0.206          0.451          0.995          0.985          0.006          0.012
+avgcol_gbm                271         -0.239          0.179          0.302          0.989          0.977          0.009          0.011
+catonly_full              271         -0.329          0.183          0.311          0.991          0.974          0.007          0.012
+ztf_full                  271         -0.337          0.181          0.295          0.991          0.977          0.009          0.013
+ztf_no_pretrain            271         -0.253          0.198          0.429          0.995          0.977          0.007          0.015
+orbit_only                271         -0.294          0.184          0.353          0.993          0.970          0.008          0.012
+
+== window_with_ztf_detections
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                 26         -0.180          0.193          0.536          0.943          0.810          0.056          0.093
+pop_mixture                26         -0.243          0.231          0.694          0.943          0.810          0.061          0.123
+avgcol_gbm                 26         -0.028          0.236          0.604          0.867          0.762          0.091          0.130
+catonly_full               26         -0.347          0.191          0.409          0.943          0.810          0.060          0.151
+ztf_full                   26         -0.203          0.216          0.503          0.952          0.857          0.085          0.164
+ztf_no_pretrain             26         -0.231          0.227          0.689          0.962          0.857          0.063          0.133
+orbit_only                 26         -0.210          0.216          0.630          0.943          0.762          0.069          0.138
+
+== with_ztf_fit
+model                       n            nll      rmse_logD median_frac_er            auc recall_at_fpr1     brier_soft       ece_soft
+fixed_0.14                 72         -0.241          0.168          0.296              -              -          0.000          0.001
+pop_mixture                72         -0.277          0.194          0.423              -              -          0.000          0.000
+avgcol_gbm                 72         -0.358          0.140          0.182              -              -          0.000          0.002
+catonly_full               72         -0.460          0.155          0.226              -              -          0.001          0.004
+ztf_full                   72         -0.465          0.146          0.220              -              -          0.001          0.004
+ztf_no_pretrain             72         -0.388          0.164          0.277              -              -          0.001          0.004
+orbit_only                 72         -0.415          0.153          0.242              -              -          0.001          0.004
+
+== bootstrap (full minus other; 2.5/50/97.5 %)
