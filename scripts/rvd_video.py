@@ -79,7 +79,7 @@ def run(a, rvd, device):
                "keyframe": kf.frame, "ref_index": ref, "frames": len(frames), "fps": fps, "stride": a.stride,
                "fused_frames": int(res["fused"].sum()), "rescued_frames": int(res["rescued"].sum()),
                "median_cost": float(np.nanmedian(res["cost"])) if np.isfinite(res["cost"]).any() else float("nan"),
-               "n_profiles": int(res["n_profiles"]), "threshold": thr, "single": {}, "fused": {}, "stabilized": {}}
+               "n_profiles": int(res["n_profiles"]), "icp_rejected": res.get("icp_rejected"), "threshold": thr, "single": {}, "fused": {}, "stabilized": {}}
         if not a.fast:
             valid = [D.fov_from_image(f) for f in frames]
             probs = [cache[id(f)][0] for f in frames]; vars_ = [cache[id(f)][1] for f in frames]
@@ -108,7 +108,7 @@ def run(a, rvd, device):
         row["svp_features"] = dict(zip(FEATURES, map(float, svp["features"])))
         row["svp_freq_hz"] = svp["freq"]; row["seconds"] = round(time.time() - t0, 1)
         np.savez_compressed(out / "series" / f"{v}.npz", widths=res["widths"], widths_mean=res["widths_mean"],
-                            theta=res["theta"], cost=res["cost"], quality=res["quality"])
+                            theta=res["theta"], cost=res["cost"], quality=res["quality"], fused=res["fused"], rescued=res["rescued"])
         with open(out / "results.jsonl", "a") as f:
             f.write(json.dumps(clean(row)) + "\n")
         print(json.dumps(clean({k: row[k] for k in ("video", "svp", "frames", "fused_frames", "seconds")} |

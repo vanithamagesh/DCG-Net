@@ -1,0 +1,7 @@
+{
+  "item": "A1",
+  "change": "dcgvideo/smc/refine.py: icp_refine rejects a refinement step whose similarity is not finite, has non-positive determinant, |rotation| > 0.6 rad (4 x 0.15) or |log-scale| > 0.32 (4 x 0.08); the last accepted transform is kept. Rejections are counted per video (icp_rejected).",
+  "test": "tests/test_smc.py::test_refinement_safeguard_rejects_implausible_steps",
+  "test_suite": "22 passed",
+  "reproduction_check": "test video 0003 rerun with the safeguard: transforms, width series, label-transfer AP and Dice identical to the committed results (no rejection fired)"
+}
