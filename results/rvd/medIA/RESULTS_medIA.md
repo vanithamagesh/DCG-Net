@@ -263,4 +263,6 @@ Cases chosen from the new label-transfer results (legacy region): highest pf ap 
 | 0223 | Largest loss to ECC | 0.4344 / 0.4344 | 0.5039 / 0.5039 | 0.3409 / 0.3409 | 0.3870 / 0.3870 | 0.4288 / 0.4288 |
 | 0248 | Lowest AP | 0.0946 / 0.0946 | 0.1239 / 0.1239 | 0.1788 / 0.1788 | 0.0937 / 0.0937 | 0.1500 / 0.1500 |
 
+In video 0248 the single-frame prediction also scores AP 0.094: the annotated vessel tree does not match the vessels visible in the keyframe, which points to a mismatch between annotation and frame rather than a registration failure.
+
 All recomputed values equal the stored ones. Run time about 12 minutes for the four videos (one thread, alongside B4). Script: `scripts/media_case_figure.py`; archive `pulsevessel_cases_v1.0.zip`.

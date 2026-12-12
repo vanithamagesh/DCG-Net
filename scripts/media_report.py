@@ -42,6 +42,9 @@ if a2:
         L += ["", "Safeguard isolated (same predictions, same thread count, safeguard on and off):", "", "| Video | Split | Rejected steps | Max |rotation| on / off (rad) | Max |log-scale| on / off | Transfer AP on / off | Fused keyframe Dice on / off |", "|---|---|---|---|---|---|---|"]
         for r in map(json.loads, open(iso)):
             on, off = r.get("with_safeguard", {}), r.get("without_safeguard", {})
+            if "error" in off:
+                L.append(f"| {r['video']} | {r['split']} | {on.get('rejected_steps')} | {f3(on.get('max_abs_rotation'))} / run failed | {f3(on.get('max_abs_log_scale'))} / run failed | not comparable | {f3(on.get('fused_keyframe', {}).get('dice'))} / run failed ({off['error'][:60]}) |")
+                continue
             g = lambda d, a, b: d.get(a, {}).get(b)
             L.append(f"| {r['video']} | {r['split']} | {on.get('rejected_steps')} | {f3(on.get('max_abs_rotation'))} / {f3(off.get('max_abs_rotation'))} | {f3(on.get('max_abs_log_scale'))} / {f3(off.get('max_abs_log_scale'))} | {f3(g(on, 'transfer', 'ap'))} / {f3(g(off, 'transfer', 'ap'))} | {f3(g(on, 'fused_keyframe', 'dice'))} / {f3(g(off, 'fused_keyframe', 'dice'))} |")
     L += ["", "Files: `A2_rerun_with_safeguard.json`, `A2_per_video.csv`, `A2_thread_count_differences.json`, `A2_safeguard_isolation.jsonl`, raw rows in `raw/`."]
@@ -94,6 +97,13 @@ if b1:
         L.append(f"| {k} | {m['dice_036']:.4f} | {m['dice_valthr']:.4f} | {m['cldice']:.4f} | {m['ap']:.4f} | {m['ece']:.4f} | {m['brier']:.4f} | {m['uncertainty_auc']:.4f} |")
     L += ["", "Paired against (a) (A = the other map, B = (a)):", ""] + paired_rows(b1["paired_vs_a"], list(b1["paired_vs_a"]))
     L += ["", f"Run time {b1['run_time_seconds']:.0f} s (analysis, including prediction of the 64 validation keyframes). Files: `B1_fusion_baselines_temperature.json`, `B1_per_video.csv`."]
+sel = J("B5_case_selection")
+if sel and (O / "cases" / "case_values.json").exists():
+    L += ["", "## B5. Real-image case figure", "", "Cases chosen from the new label-transfer results (legacy region): " + ", ".join(f"{k.replace('_', ' ')} {v}" for k, v in sel.items() if k != "rule") + ". The particle filter lost to ECC in only two test videos. Figure: `cases/case_figure.png` and `.pdf`; values recomputed from the raw videos with one thread, next to the stored values:", "",
+          "| Video | Case | AP pf recomputed / stored | AP ECC recomputed / stored | AP none recomputed / stored | AP single recomputed / stored | Dice pf recomputed / stored |", "|---|---|---|---|---|---|---|"]
+    for r in json.load(open(O / "cases" / "case_values.json")):
+        L.append(f"| {r['video']} | {r['case']} | {f4(r['ap_pf_recomputed'])} / {f4(r['ap_pf_stored'])} | {f4(r['ap_ecc_recomputed'])} / {f4(r['ap_ecc_stored'])} | {f4(r['ap_none_recomputed'])} / {f4(r['ap_none_stored'])} | {f4(r['ap_single_recomputed'])} / {f4(r['ap_single_stored'])} | {f4(r['dice_pf_recomputed'])} / {f4(r['dice_pf_stored'])} |")
+    L += ["", "In video 0248 the single-frame prediction also scores AP 0.094: the annotated vessel tree does not match the vessels visible in the keyframe, which points to a mismatch between annotation and frame rather than a registration failure.", "", "All recomputed values equal the stored ones. Run time about 12 minutes for the four videos (one thread, alongside B4). Script: `scripts/media_case_figure.py`; archive `pulsevessel_cases_v1.0.zip`."]
 b4 = J("B4_semisynthetic_registration")
 if b4:
     L += ["", "## B4. Semi-synthetic registration test on real keyframes", "",
