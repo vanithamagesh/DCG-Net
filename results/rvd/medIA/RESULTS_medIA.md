@@ -294,27 +294,27 @@ Jump frames (true step above 8 px): 252. Single keyframe AP 0.6646.
 | median_error_none_minus_pf | 20.6825 | 2.2786 | 18.4039 | 16.3067 to 20.4730 | 16.4600 to 20.4326 | 0.01 | < 1e-4 |
 | ap_pf_minus_none | 0.6009 | 0.2960 | 0.3049 | 0.2878 to 0.3216 | 0.2880 to 0.3210 | 0.99 | < 1e-4 |
 
-**Strong regime** (50 clips).
+**Strong regime** (118 clips).
 
 | Method | Pooled median (px) | Pooled 90th pct (px) | Within 2 px | Median after a jump (px) | Frames without transform | Mean per-clip median (px) | Fused-map AP |
 |---|---|---|---|---|---|---|---|
-| pf | 1.18 | 11.81 | 66.0% | 6.391 | 0.00% | 4.67 | 0.6134 |
-| ecc | 11.31 | 92.43 | 15.0% | 19.210 | 0.00% | 31.75 | 0.4898 |
-| icp | 47.14 | 105.02 | 23.4% | 61.886 | 0.00% | 54.38 | 0.5112 |
-| sift | 1.00 | 8.68 | 71.2% | 6.421 | 2.56% | 12.48 | 0.6086 |
-| none | 41.39 | 80.80 | 0.6% | 54.034 | 0.00% | 44.36 | 0.3237 |
+| pf | 1.56 | 31.33 | 57.2% | 8.718 | 0.00% | 8.10 | 0.5969 |
+| ecc | 13.72 | 102.45 | 11.3% | 23.271 | 0.00% | 32.99 | 0.4568 |
+| icp | 49.38 | 115.28 | 20.9% | 67.720 | 0.22% | 55.65 | 0.5066 |
+| sift | 1.18 | 9.55 | 65.1% | 6.498 | 2.04% | 8.48 | 0.5955 |
+| none | 42.96 | 87.42 | 0.5% | 57.792 | 0.00% | 46.70 | 0.3127 |
 
-Jump frames (true step above 8 px): 217. Single keyframe AP 0.6674.
+Jump frames (true step above 8 px): 554. Single keyframe AP 0.6646.
 
 | Comparison | Mean A | Mean B | A − B | 95% CI (proxy-patient clustered) | 95% CI (video) | A better | Wilcoxon p |
 |---|---|---|---|---|---|---|---|
-| median_error_ecc_minus_pf | 31.7483 | 4.6736 | 27.0747 | 12.4177 to 47.9909 | 12.5223 to 47.5643 | 0.04 | < 1e-4 |
-| ap_pf_minus_ecc | 0.6134 | 0.4898 | 0.1236 | 0.1000 to 0.1486 | 0.1004 to 0.1475 | 0.96 | < 1e-4 |
-| median_error_icp_minus_pf | 54.3821 | 4.6736 | 49.7085 | 39.3787 to 59.0495 | 40.0806 to 59.0275 | 0.00 | < 1e-4 |
-| ap_pf_minus_icp | 0.6134 | 0.5112 | 0.1022 | 0.0823 to 0.1240 | 0.0824 to 0.1233 | 0.98 | < 1e-4 |
-| median_error_sift_minus_pf | 12.4814 | 4.6736 | 7.8078 | -4.6957 to 24.8560 | -4.8284 to 25.0754 | 0.62 | 0.2531 |
-| ap_pf_minus_sift | 0.6134 | 0.6086 | 0.0048 | -0.0018 to 0.0106 | -0.0012 to 0.0104 | 0.82 | 0.0003 |
-| median_error_none_minus_pf | 44.3569 | 4.6736 | 39.6833 | 34.4241 to 44.6501 | 34.4390 to 44.9297 | 0.04 | < 1e-4 |
-| ap_pf_minus_none | 0.6134 | 0.3237 | 0.2898 | 0.2594 to 0.3189 | 0.2600 to 0.3204 | 0.98 | < 1e-4 |
+| median_error_ecc_minus_pf | 32.9859 | 8.1037 | 24.8822 | 14.8759 to 36.4980 | 15.0215 to 36.3056 | 0.07 | < 1e-4 |
+| ap_pf_minus_ecc | 0.5969 | 0.4568 | 0.1401 | 0.1233 to 0.1575 | 0.1231 to 0.1569 | 0.96 | < 1e-4 |
+| median_error_icp_minus_pf | 55.6515 | 8.1037 | 47.5478 | 40.2582 to 54.8745 | 40.2507 to 55.0493 | 0.06 | < 1e-4 |
+| ap_pf_minus_icp | 0.5969 | 0.5066 | 0.0902 | 0.0758 to 0.1054 | 0.0757 to 0.1047 | 0.97 | < 1e-4 |
+| median_error_sift_minus_pf | 8.4775 | 8.1037 | 0.3739 | -7.3248 to 9.1913 | -7.1774 to 9.1308 | 0.66 | 0.0007 |
+| ap_pf_minus_sift | 0.5969 | 0.5955 | 0.0013 | -0.0061 to 0.0073 | -0.0057 to 0.0072 | 0.75 | < 1e-4 |
+| median_error_none_minus_pf | 46.6996 | 8.1037 | 38.5959 | 33.2751 to 43.5935 | 33.4850 to 43.3420 | 0.06 | < 1e-4 |
+| ap_pf_minus_none | 0.5969 | 0.3127 | 0.2842 | 0.2664 to 0.3029 | 0.2658 to 0.3019 | 0.98 | < 1e-4 |
 
 Files: `B4_semisynthetic_registration.json`, `B4_per_video.csv`, raw rows in `B4_raw/`.

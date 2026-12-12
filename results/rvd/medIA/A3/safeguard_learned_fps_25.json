@@ -1,0 +1,56 @@
+{
+  "training_videos": 485,
+  "present": 254,
+  "features": [
+    "median_series_peak",
+    "profile_peak_max",
+    "profile_peak_p90",
+    "profile_peak_mean",
+    "pooled_periodogram_peak",
+    "pc1_peak",
+    "profile_peak_fap",
+    "log_frames",
+    "n_sections",
+    "peak_freq",
+    "jump_fraction",
+    "despiked_peak_max",
+    "despiked_fap",
+    "best_rel_amplitude",
+    "fused_fraction",
+    "median_cost",
+    "log_peak_median",
+    "log_peak_iqr",
+    "frac_significant",
+    "amp_median",
+    "amp_iqr",
+    "valid_frac"
+  ],
+  "cv": {
+    "logistic": {
+      "auroc_mean": 0.6071547874697482,
+      "auroc_sd": 0.01436332003315163
+    },
+    "boosting": {
+      "auroc_mean": 0.6102208814807241,
+      "auroc_sd": 0.010512945403063342
+    }
+  },
+  "selected": "boosting",
+  "threshold": 0.7965228543379946,
+  "validation": {
+    "videos": 32,
+    "auroc": [
+      0.8299595141700404,
+      [
+        0.645380983750549,
+        0.9727597402597401
+      ]
+    ],
+    "threshold": 0.7965228543379946,
+    "accuracy": 0.75,
+    "recall": 0.38461538461538464,
+    "specificity": 1.0,
+    "precision": 1.0,
+    "flagged": 5
+  }
+}
