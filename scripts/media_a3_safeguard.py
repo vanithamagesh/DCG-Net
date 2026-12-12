@@ -31,15 +31,31 @@ def draw_features(series, stride):
     return dict(zip(FEATURES, map(float, d["features"]))), float(d["freq"])
 
 
+JOBS = []
+
+
 def put(split, row, series):
-    d = WORK / split; (d / "series").mkdir(parents=True, exist_ok=True)
-    link = d / "series" / f"{row['video']}.npz"
-    if link.exists() or link.is_symlink():
-        link.unlink()
-    link.symlink_to(Path(series).resolve())
+    JOBS.append((split, row, str(series)))
+
+
+def _features(job):
+    split, row, series = job
     row["svp_features"], row["svp_freq_hz"] = draw_features(series, row["stride"])
-    with open(d / "results.jsonl", "a") as f:
-        f.write(json.dumps(row) + "\n")
+    return split, row, series
+
+
+def flush(procs=4):
+    from multiprocessing import Pool
+    with Pool(procs) as pool:
+        done = pool.map(_features, JOBS, chunksize=4)
+    for split, row, series in done:
+        d = WORK / split; (d / "series").mkdir(parents=True, exist_ok=True)
+        link = d / "series" / f"{row['video']}.npz"
+        if link.exists() or link.is_symlink():
+            link.unlink()
+        link.symlink_to(Path(series).resolve())
+        with open(d / "results.jsonl", "a") as f:
+            f.write(json.dumps(row) + "\n")
 
 
 def assemble():
@@ -61,6 +77,7 @@ def assemble():
                    "fps": r["fps_file"], "stride": r["stride"], "fused_frames": r["fused_frames"], "median_cost": r["median_cost"],
                    "n_profiles": r["n_profiles"]}
             put(split, row, f"results/rvd/medIA/raw/series/{split}/{r['video']}.npz")
+    flush()
     return {"training": len(stored) + len(rerun), "training_stored": len(stored), "training_rerun": len(rerun)}
 
 
