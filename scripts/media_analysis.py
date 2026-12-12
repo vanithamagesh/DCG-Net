@@ -212,12 +212,28 @@ def item_a4(a):
     print(json.dumps({k: S[k] for k in ("proxy_total", "counts")}, indent=2))
 
 
+def failure(r, k):
+    if k in ("pf", "pf_uniform", "none"):
+        return 0.0
+    z = np.load(RAW / "series" / "testing" / f"{r['video']}.npz"); A = z[f"A_{k}"]
+    good = np.isfinite(A).all((1, 2)) & (np.abs(np.linalg.det(np.nan_to_num(A[:, :, :2]))) > 1e-6)
+    good[r["ref_index"]] = True
+    return float(1 - good.sum() / len(good)) * len(good) / max(len(good) - 1, 1)
+
+
+def ecc_not_converged(r):
+    z = np.load(RAW / "series" / "testing" / f"{r['video']}.npz"); ok = z["ecc_ok"].copy(); ok[r["ref_index"]] = True
+    return float((~ok).sum() / max(len(ok) - 1, 1))
+
+
 def item_transfer(a, name, methods, ref="pf"):
     t0 = time.time(); new = rows_of(RAW / "testing.jsonl"); S = {"videos": len(new), "region": "intersection of the covered regions of all methods", "methods": {}}
     for k in methods:
         S["methods"][k] = {m: float(np.nanmean([get(r, "transfer", "common_region", k, m) for r in new])) for m in ("ap", "dice", "cldice", "auc")}
-        S["methods"][k]["failure_fraction"] = float(np.mean([r["failure_fraction"].get(k, 0.0) for r in new])) if k in new[0]["failure_fraction"] else None
+        S["methods"][k]["failure_fraction"] = float(np.mean([failure(r, k) for r in new])) if k in ("pf", "pf_uniform", "ecc", "icp", "sift", "none") else None
         S["methods"][k]["median_step_px"] = float(np.nanmedian([get(r, "median_step_px", k) for r in new])) if k in new[0]["median_step_px"] else None
+    if "ecc" in methods:
+        S["methods"]["ecc"]["not_converged_fraction"] = float(np.mean([ecc_not_converged(r) for r in new]))
     S["methods"]["pf"]["gate_rejected_fraction"] = float(np.mean([r["failure_fraction"]["pf_gate_rejected"] for r in new]))
     if "pf_uniform" in methods:
         S["methods"]["pf_uniform"]["gate_rejected_fraction"] = float(np.mean([r["failure_fraction"]["pf_uniform_gate_rejected"] for r in new]))
