@@ -49,6 +49,8 @@ def run(a, rvd, device):
     finished = lambda: read("results.jsonl") | read("errors.jsonl")
     now = time.time()
     vids = [v for v in rvd.videos(a.split) if Path(rvd.video_path(v)).exists() and now - Path(rvd.video_path(v)).stat().st_mtime >= a.min_age][: a.limit]
+    if a.videos:
+        vids = [v for v in vids if v in set(a.videos)]
     if a.shard:
         k, n = map(int, a.shard.split("/")); vids = vids[k::n]
     if a.reverse:
@@ -198,7 +200,7 @@ def main():
     ap.add_argument("--weights"); ap.add_argument("--threshold", type=float); ap.add_argument("--p-drop", type=float, default=0.1)
     ap.add_argument("--split", default="testing"); ap.add_argument("--frames", type=int, default=64); ap.add_argument("--stride", type=int, default=3)
     ap.add_argument("--max-side", type=int, default=384); ap.add_argument("--mc", type=int, default=3); ap.add_argument("--particles", type=int, default=256)
-    ap.add_argument("--perm", type=int, default=100); ap.add_argument("--limit", type=int); ap.add_argument("--reverse", action="store_true"); ap.add_argument("--fit-on"); ap.add_argument("--threads", type=int, default=4); ap.add_argument("--fast", action="store_true"); ap.add_argument("--shard"); ap.add_argument("--min-age", type=float, default=0)
+    ap.add_argument("--perm", type=int, default=100); ap.add_argument("--limit", type=int); ap.add_argument("--reverse", action="store_true"); ap.add_argument("--fit-on"); ap.add_argument("--threads", type=int, default=4); ap.add_argument("--fast", action="store_true"); ap.add_argument("--shard"); ap.add_argument("--min-age", type=float, default=0); ap.add_argument("--videos", nargs="*")
     a = ap.parse_args(); torch.set_num_threads(a.threads); warnings.filterwarnings("ignore", category=RuntimeWarning)
     if a.cmd == "run":
         run(a, RVD(a.root), "cuda" if torch.cuda.is_available() else "cpu")
