@@ -80,11 +80,37 @@ Brackets are bootstrap 95% intervals of the full model's improvement.
 * Seed-to-seed variance is large (single-seed test NLL −0.08 to −0.17 for the
   full model); report ensembles.
 
+## Adding ZTF photometry (Fink), retrained
+
+Inputs added: Fink SSOFT g/r phase-curve fits (H_g − H_r, G1, G2 per band;
+74 k pretraining asteroids, 265 NEOs) and raw ZTF detections (reduced
+magnitude, error, phase angle; 685 NEOs, 218 main-belt asteroids). Test
+objects with any photometry rose from 338 to 452. Three test objects also
+measured by NEOWISE (PDS v2.0) were excluded; 68 test labels were checked
+against the published Spitzer tables (Trilling et al. 2010, 2016) and match.
+
+NLL gain of the ZTF model over the catalogue-only model (positive = ZTF
+better; bootstrap 95% intervals, 3-seed ensembles, same splits):
+
+| Subset | n | NLL gain | Recall change per 100 at 10% FPR |
+|---|---|---|---|
+| All test | 882 | −0.010 [−0.029, +0.010] | −0.7 [−2.4, +0.9] |
+| 70–280 m | 178 | **−0.068 [−0.114, −0.019]** | −2.4 [−8.7, +4.9] |
+| Objects with ZTF detections | 271 | +0.008 [−0.038, +0.043] | 0.0 [−0.8, +1.1] |
+| Spitzer-verified | 68 | +0.031 [−0.032, +0.112] | — |
+
+ZTF photometry, as raw tokens, did not improve the model and made it worse
+near 140 m. Likely reasons: single-apparition detections of small NEOs mix
+rotation, phase and H error; detection tokens were seen in pretraining for
+only 218 main-belt asteroids, so the encoder learned them from ~330 NEOs;
+only 26 test objects in the 70–280 m window have detections. Seed-to-seed
+spread remains large (single-seed test NLL −0.08 to −0.15).
+
 ## Not yet done
 
-* `fink_fetch.py` (per-detection ZTF photometry with phase angles) is written
-  but untested: the Fink API was not reachable from the session that wrote it.
-  Adding those detections as a second token type is the next step.
-* The test split's labels are SsODNet's combined best diameters for NEOs
-  without a NEOWISE value; a clean Spitzer-only test needs the Trilling et al.
-  machine-readable tables.
+* Summarise ZTF detections into physically motivated per-object features
+  (same-night g−r pairs to cancel rotation, phase-corrected colour) instead
+  of raw detection tokens.
+* Only 68 test labels are verified against published tables; the full
+  Trilling et al. 2016 and Hora et al. 2018 machine-readable tables would
+  verify the rest.
