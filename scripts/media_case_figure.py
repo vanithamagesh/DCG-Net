@@ -15,7 +15,7 @@ def main():
     ap.add_argument("--repo", default="."); ap.add_argument("--root", default="data/rvd"); ap.add_argument("--weights", default="runs_rvd/finetune/model.pt")
     ap.add_argument("--out", default="results/rvd/medIA/cases"); ap.add_argument("--videos", nargs="+", required=True)
     ap.add_argument("--labels", nargs="*"); ap.add_argument("--stored", default="results/rvd/medIA/raw/testing.jsonl")
-    ap.add_argument("--threads", type=int, default=4); ap.add_argument("--zip", default="pulsevessel_cases_v1.0.zip")
+    ap.add_argument("--threads", type=int, default=1); ap.add_argument("--zip", default="pulsevessel_cases_v1.0.zip")
     a = ap.parse_args(); warnings.filterwarnings("ignore")
     repo = Path(a.repo).resolve(); sys.path.insert(0, str(repo)); sys.path.insert(0, str(repo / "scripts"))
     import matplotlib
