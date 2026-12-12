@@ -44,6 +44,17 @@ Keyframe rows: single = single frame, pf = particle-filter fusion, ecc = stabili
 
 Reproducibility. The committed runs used four CPU threads, this run one. The network output then differs by up to 1.8e-7, and the particle filter amplifies this: in 106 of 118 test videos at least one frame's transform moved by more than 1 px (median of the per-video maximum 1.95 px), in 11 by more than 5 px. The aggregate metrics above are unchanged to the third decimal. The largest differences are in the videos where the safeguard fired (isolated below).
 
+Safeguard isolated (same predictions, same thread count, safeguard on and off):
+
+| Video | Split | Rejected steps | Max |rotation| on / off (rad) | Max |log-scale| on / off | Transfer AP on / off | Fused keyframe Dice on / off |
+|---|---|---|---|---|---|---|
+| 0312 | testing | 59 | 0.575 / run failed | 0.320 / run failed | not comparable | 0.164 / run failed (_LinAlgError('linalg.inv: (Batch element 0): The diagonal el) |
+| 0299 | testing | 21 | 0.590 / 1.000 | 0.320 / 1.406 | 0.584 / 0.571 | 0.594 / 0.594 |
+| 0347 | testing | 2 | 0.014 / 0.698 | 0.013 / 1.231 | 0.676 / 0.576 | 0.600 / 0.525 |
+| 1027 | testing | 31 | 0.169 / 0.205 | 0.319 / 1.007 | 0.605 / 0.582 | 0.647 / 0.614 |
+| 0288 | validation | 3 | 0.091 / 2.750 | 0.080 / 67.946 | 0.713 / 0.716 | 0.659 / 0.666 |
+| 0111 | validation | 1 | 0.056 / 1.820 | 0.146 / 68.158 | 0.074 / 0.085 | 0.052 / 0.099 |
+
 Files: `A2_rerun_with_safeguard.json`, `A2_per_video.csv`, `A2_thread_count_differences.json`, `A2_safeguard_isolation.jsonl`, raw rows in `raw/`.
 
 ## A4. Patients and patient-clustered confidence intervals
@@ -240,3 +251,16 @@ Paired against (a) (A = the other map, B = (a)):
 | f_fused_temperature_uncertainty_auc | 0.9373 | 0.9363 | 0.0011 | 0.0010 to 0.0012 | 0.0010 to 0.0012 | 0.98 | < 1e-4 |
 
 Run time 377 s (analysis, including prediction of the 64 validation keyframes). Files: `B1_fusion_baselines_temperature.json`, `B1_per_video.csv`.
+
+## B5. Real-image case figure
+
+Cases chosen from the new label-transfer results (legacy region): highest pf ap 0123, median pf ap 0311, largest loss vs ecc 0223, lowest pf ap 0248. The particle filter lost to ECC in only two test videos. Figure: `cases/case_figure.png` and `.pdf`; values recomputed from the raw videos with one thread, next to the stored values:
+
+| Video | Case | AP pf recomputed / stored | AP ECC recomputed / stored | AP none recomputed / stored | AP single recomputed / stored | Dice pf recomputed / stored |
+|---|---|---|---|---|---|---|
+| 0123 | Highest AP | 0.7889 / 0.7889 | 0.7735 / 0.7735 | 0.1595 / 0.1595 | 0.7925 / 0.7925 | 0.7048 / 0.7048 |
+| 0311 | Median AP | 0.6513 / 0.6513 | 0.4815 / 0.4815 | 0.3458 / 0.3458 | 0.6414 / 0.6414 | 0.5930 / 0.5930 |
+| 0223 | Largest loss to ECC | 0.4344 / 0.4344 | 0.5039 / 0.5039 | 0.3409 / 0.3409 | 0.3870 / 0.3870 | 0.4288 / 0.4288 |
+| 0248 | Lowest AP | 0.0946 / 0.0946 | 0.1239 / 0.1239 | 0.1788 / 0.1788 | 0.0937 / 0.0937 | 0.1500 / 0.1500 |
+
+All recomputed values equal the stored ones. Run time about 12 minutes for the four videos (one thread, alongside B4). Script: `scripts/media_case_figure.py`; archive `pulsevessel_cases_v1.0.zip`.
