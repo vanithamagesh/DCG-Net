@@ -1,0 +1,122 @@
+{
+  "videos": 8,
+  "videos_with_segmentation": 0,
+  "dice": {
+    "single": NaN,
+    "stabilized": NaN,
+    "fused": NaN,
+    "fused_vs_single_better_fraction": NaN,
+    "fused_vs_single_wilcoxon_p": null,
+    "fused_vs_stabilized_better_fraction": NaN,
+    "fused_vs_stabilized_wilcoxon_p": null
+  },
+  "cldice": {
+    "single": NaN,
+    "stabilized": NaN,
+    "fused": NaN,
+    "fused_vs_single_better_fraction": NaN,
+    "fused_vs_single_wilcoxon_p": null,
+    "fused_vs_stabilized_better_fraction": NaN,
+    "fused_vs_stabilized_wilcoxon_p": null
+  },
+  "ap": {
+    "single": NaN,
+    "stabilized": NaN,
+    "fused": NaN,
+    "fused_vs_single_better_fraction": NaN,
+    "fused_vs_single_wilcoxon_p": null,
+    "fused_vs_stabilized_better_fraction": NaN,
+    "fused_vs_stabilized_wilcoxon_p": null
+  },
+  "auc": {
+    "single": NaN,
+    "stabilized": NaN,
+    "fused": NaN,
+    "fused_vs_single_better_fraction": NaN,
+    "fused_vs_single_wilcoxon_p": null,
+    "fused_vs_stabilized_better_fraction": NaN,
+    "fused_vs_stabilized_wilcoxon_p": null
+  },
+  "ece": {
+    "single": NaN,
+    "stabilized": NaN,
+    "fused": NaN,
+    "fused_vs_single_better_fraction": NaN,
+    "fused_vs_single_wilcoxon_p": null,
+    "fused_vs_stabilized_better_fraction": NaN,
+    "fused_vs_stabilized_wilcoxon_p": null
+  },
+  "brier": {
+    "single": NaN,
+    "stabilized": NaN,
+    "fused": NaN,
+    "fused_vs_single_better_fraction": NaN,
+    "fused_vs_single_wilcoxon_p": null,
+    "fused_vs_stabilized_better_fraction": NaN,
+    "fused_vs_stabilized_wilcoxon_p": null
+  },
+  "err_auroc_temporal": NaN,
+  "err_auroc_epistemic": NaN,
+  "err_auroc_variance_single": NaN,
+  "svp": {
+    "videos": 8,
+    "present": 6,
+    "unsupervised_feature_auroc": {
+      "log_peak_median": {
+        "auroc": 0.0,
+        "ci95": [
+          0.0,
+          0.0
+        ]
+      },
+      "log_peak_iqr": {
+        "auroc": 0.6666666666666666,
+        "ci95": [
+          0.25,
+          1.0
+        ]
+      },
+      "frac_significant": {
+        "auroc": 0.25,
+        "ci95": [
+          0.0,
+          0.5
+        ]
+      },
+      "amp_median": {
+        "auroc": 0.5833333333333333,
+        "ci95": [
+          0.16666666666666666,
+          1.0
+        ]
+      },
+      "amp_iqr": {
+        "auroc": 0.3333333333333333,
+        "ci95": [
+          0.0,
+          0.75
+        ]
+      },
+      "valid_frac": {
+        "auroc": 0.4166666666666667,
+        "ci95": [
+          0.25,
+          0.5
+        ]
+      }
+    },
+    "cv_auroc": 0.8333333333333333,
+    "cv_auroc_95ci": [
+      0.42857142857142855,
+      1.0
+    ],
+    "cv_accuracy": 0.875,
+    "cv_brier": 0.10215776909769896,
+    "folds": 2
+  },
+  "registration": {
+    "fused_frame_fraction": 0.849609375,
+    "median_cost": 1.010238528251648,
+    "seconds_per_video": 238.2
+  }
+}
