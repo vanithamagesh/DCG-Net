@@ -19,6 +19,9 @@ NAMES = ["median_series_peak", "profile_peak_max", "profile_peak_p90", "profile_
          "log_frames", "n_sections", "peak_freq", "jump_fraction", "despiked_peak_max", "despiked_fap", "best_rel_amplitude", "fused_fraction", "median_cost"] + DRAW
 
 
+FPS = None
+
+
 def fap(peak, n, fps, m, band=CARDIAC_BAND):
     trials = max(1.0, (band[1] - band[0]) * n / fps) * m
     single = np.clip((1.0 - peak) ** ((n - 3) / 2.0), 1e-300, 1.0 - 1e-12)
@@ -26,7 +29,7 @@ def fap(peak, n, fps, m, band=CARDIAC_BAND):
 
 
 def features(row, z):
-    fps = row["fps"] / row["stride"]; W = np.asarray(z["widths_mean"], float); f = dict(P.scores(W.copy(), fps))
+    fps = (FPS or row["fps"]) / row["stride"]; W = np.asarray(z["widths_mean"], float); f = dict(P.scores(W.copy(), fps))
     f["log_frames"] = float(np.log(row["frames"])); C = P.clean_columns(W.copy())
     f["n_sections"] = float(0 if C is None else C.shape[1])
     for k in ("peak_freq", "jump_fraction", "despiked_peak_max", "despiked_fap", "best_rel_amplitude"):
@@ -120,7 +123,10 @@ def main():
     ap.add_argument("cmd", choices=["develop", "test"]); ap.add_argument("--train", default="results/rvd/video_train")
     ap.add_argument("--val", default="results/rvd/video_val_final"); ap.add_argument("--test", default="results/rvd/video_final")
     ap.add_argument("--out", default="results/rvd/svp_learned.json")
+    ap.add_argument("--fps", type=float, help="frame rate of the source videos; default: the rate stored in each video file")
     a = ap.parse_args(); warnings.filterwarnings("ignore")
+    global FPS
+    FPS = a.fps
     (develop if a.cmd == "develop" else test)(a)
 
 

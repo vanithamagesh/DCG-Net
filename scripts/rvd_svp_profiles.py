@@ -45,6 +45,9 @@ def scores(W, fps, band=CARDIAC_BAND):
     return out
 
 
+FPS = None
+
+
 def load(run_dir):
     rows = list({r["video"]: r for r in (json.loads(l) for l in open(Path(run_dir) / "results.jsonl"))}.values())
     out = []
@@ -52,7 +55,7 @@ def load(run_dir):
         f = Path(run_dir) / "series" / f"{r['video']}.npz"
         if r["svp"] is None or not f.exists():
             continue
-        z = np.load(f); fps = r["fps"] / r["stride"]
+        z = np.load(f); fps = (FPS or r["fps"]) / r["stride"]
         out.append({"video": r["video"], "svp": r["svp"], "frames": r["frames"], **scores(z["widths_mean"], fps)})
     return out
 
@@ -96,13 +99,16 @@ def main():
     ap = argparse.ArgumentParser(description="Per-cross-section SVP scores from the saved width series; the score is chosen on the validation videos and applied to the test videos.")
     ap.add_argument("--val", required=True); ap.add_argument("--test", required=True); ap.add_argument("--out", required=True)
     ap.add_argument("--min-frames", type=int, default=24); ap.add_argument("--exclude", nargs="*", default=[])
+    ap.add_argument("--fps", type=float, help="frame rate of the source videos; default: the rate stored in each video file")
     a = ap.parse_args(); warnings.filterwarnings("ignore")
+    global FPS
+    FPS = a.fps
     vrows, trows = load(a.val), load(a.test)
     val = auroc_table(vrows, a.min_frames)
     best = max((k for k in CANDIDATES if k in val and k not in a.exclude), key=lambda k: val[k]["auroc"])
     test = auroc_table(trows, a.min_frames)
     res = {"min_frames": a.min_frames, "validation": val, "selected_on_validation": best, "test_selected": test.get(best), "test_all_candidates": test,
-           "operating_point": operating_point(vrows, trows, best, a.min_frames)}
+           "operating_point": operating_point(vrows, trows, best, a.min_frames), "fps": a.fps or "file", "per_video_test": trows}
     Path(a.out).write_text(json.dumps(res, indent=2)); print(json.dumps(res, indent=2))
 
 
