@@ -1,0 +1,7 @@
+{
+ "highest_pf_ap": "0123",
+ "median_pf_ap": "0311",
+ "largest_loss_vs_ecc": "0223",
+ "lowest_pf_ap": "0248",
+ "rule": "transfer AP on the legacy region (pf, ecc, none covered), 118 test videos, median = element 59 of the ascending order"
+}

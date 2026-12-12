@@ -1,0 +1,804 @@
+{
+  "test_videos": 118,
+  "validation_videos": 32,
+  "validation_keyframes_for_single_temperature": 64,
+  "temperature_single": 1.2769258619929826,
+  "temperature_fused": 1.1073434346705209,
+  "validation_thresholds": {
+    "a_current": 0.44,
+    "b_uniform": 0.41,
+    "c_quality": 0.44,
+    "d_inverse_variance": 0.45,
+    "e_single_temperature": 0.51,
+    "single_uncalibrated": 0.51,
+    "f_fused_temperature": 0.45
+  },
+  "region": "field of view and covered by the fused map",
+  "uncertainty_map": "temporal variance for fused maps (a to d, f); dropout variance for single-frame maps (e)",
+  "means": {
+    "a_current": {
+      "dice_036": 0.6000122532790515,
+      "dice_valthr": 0.6021046260838977,
+      "cldice": 0.6237801608472417,
+      "ap": 0.6425962337471419,
+      "ece": 0.014349310520271968,
+      "brier": 0.027372810393686633,
+      "uncertainty_auc": 0.9362502053253011,
+      "epistemic_auc": 0.938763600603964
+    },
+    "b_uniform": {
+      "dice_036": 0.5928274591349139,
+      "dice_valthr": 0.5951541170353322,
+      "cldice": 0.6161048618936246,
+      "ap": 0.6355418789202953,
+      "ece": 0.014386944139363584,
+      "brier": 0.02760108673965948,
+      "uncertainty_auc": 0.9361811980274429,
+      "epistemic_auc": 0.9374096386723101
+    },
+    "c_quality": {
+      "dice_036": 0.5998984558222756,
+      "dice_valthr": 0.6023012796009568,
+      "cldice": 0.6257617914025548,
+      "ap": 0.6431801310837167,
+      "ece": 0.01421640361440955,
+      "brier": 0.027284126192775975,
+      "uncertainty_auc": 0.9362283716203069,
+      "epistemic_auc": 0.9380883032561906
+    },
+    "d_inverse_variance": {
+      "dice_036": 0.5928525984531728,
+      "dice_valthr": 0.594617497896663,
+      "cldice": 0.6145463869690889,
+      "ap": 0.6348373270647383,
+      "ece": 0.01454992148917741,
+      "brier": 0.027695660308111887,
+      "uncertainty_auc": 0.93621954193129,
+      "epistemic_auc": 0.9380427730034443
+    },
+    "e_single_temperature": {
+      "dice_036": 0.6150024041567296,
+      "dice_valthr": 0.6233668402639525,
+      "cldice": 0.6576956225189869,
+      "ap": 0.6643556443378298,
+      "ece": 0.018279686063886316,
+      "brier": 0.027266442556249798,
+      "uncertainty_auc": 0.9311602936734333
+    },
+    "single_uncalibrated": {
+      "dice_036": 0.6180027834490421,
+      "dice_valthr": 0.6233488322454622,
+      "cldice": 0.6541095516248078,
+      "ap": 0.6643556443378298,
+      "ece": 0.018096600936909252,
+      "brier": 0.027959957075970685,
+      "uncertainty_auc": 0.928883305536361
+    },
+    "f_fused_temperature": {
+      "dice_036": 0.598943770348495,
+      "dice_valthr": 0.6019626442443441,
+      "cldice": 0.6264843147112781,
+      "ap": 0.6425962337471419,
+      "ece": 0.013763082378820193,
+      "brier": 0.02721361948385001,
+      "uncertainty_auc": 0.9373307932205054
+    }
+  },
+  "paired_vs_a": {
+    "b_uniform_dice_036": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.5928274591349139,
+      "mean_b": 0.6000122532790515,
+      "mean_difference": -0.007184794144137965,
+      "ci95_patient_clustered": [
+        -0.008771951669418503,
+        -0.005788262472778983
+      ],
+      "ci95_video": [
+        -0.008709163190953467,
+        -0.0057763018697415125
+      ],
+      "a_better_fraction": 0.059322033898305086,
+      "wilcoxon_p": 2.5440314266830093e-19
+    },
+    "b_uniform_dice_valthr": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.5951541170353322,
+      "mean_b": 0.6021046260838977,
+      "mean_difference": -0.006950509048565686,
+      "ci95_patient_clustered": [
+        -0.008527918114257196,
+        -0.005580935362667991
+      ],
+      "ci95_video": [
+        -0.008482350596549313,
+        -0.00561729692192753
+      ],
+      "a_better_fraction": 0.1440677966101695,
+      "wilcoxon_p": 3.8446891894101694e-17
+    },
+    "b_uniform_cldice": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6161048618936246,
+      "mean_b": 0.6237801608472417,
+      "mean_difference": -0.007675298953616914,
+      "ci95_patient_clustered": [
+        -0.009717712697026332,
+        -0.005775426825567903
+      ],
+      "ci95_video": [
+        -0.009713154921036521,
+        -0.005799428260017877
+      ],
+      "a_better_fraction": 0.19491525423728814,
+      "wilcoxon_p": 1.8838753133717721e-13
+    },
+    "b_uniform_ap": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6355418789202953,
+      "mean_b": 0.6425962337471419,
+      "mean_difference": -0.007054354826846724,
+      "ci95_patient_clustered": [
+        -0.008451813852382134,
+        -0.005752615769275863
+      ],
+      "ci95_video": [
+        -0.00849358898099586,
+        -0.005734748967869828
+      ],
+      "a_better_fraction": 0.0423728813559322,
+      "wilcoxon_p": 1.4838824492335004e-19
+    },
+    "b_uniform_ece": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.014386944139363584,
+      "mean_b": 0.014349310520271968,
+      "mean_difference": 3.763361909161328e-05,
+      "ci95_patient_clustered": [
+        -7.039408242034962e-05,
+        0.0001562923562198382
+      ],
+      "ci95_video": [
+        -8.060999482203303e-05,
+        0.00015879714750548926
+      ],
+      "a_better_fraction": 0.5,
+      "wilcoxon_p": 0.7605196242199157
+    },
+    "b_uniform_brier": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.02760108673965948,
+      "mean_b": 0.027372810393686633,
+      "mean_difference": 0.00022827634597284705,
+      "ci95_patient_clustered": [
+        0.00016719095611964616,
+        0.0002972831265033686
+      ],
+      "ci95_video": [
+        0.00016611627133740004,
+        0.000297178239242168
+      ],
+      "a_better_fraction": 0.22033898305084745,
+      "wilcoxon_p": 3.329382705547495e-10
+    },
+    "b_uniform_uncertainty_auc": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.9361811980274429,
+      "mean_b": 0.9362502053253011,
+      "mean_difference": -6.900729785819614e-05,
+      "ci95_patient_clustered": [
+        -0.0002562927014773104,
+        0.00012525910813666205
+      ],
+      "ci95_video": [
+        -0.00025573783356234477,
+        0.00012594740846027085
+      ],
+      "a_better_fraction": 0.4406779661016949,
+      "wilcoxon_p": 0.34657676293325557
+    },
+    "c_quality_dice_036": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.5998984558222756,
+      "mean_b": 0.6000122532790515,
+      "mean_difference": -0.00011379745677603318,
+      "ci95_patient_clustered": [
+        -0.00042058848534136454,
+        0.00023091013838704295
+      ],
+      "ci95_video": [
+        -0.00041051805759946704,
+        0.0002000060624634265
+      ],
+      "a_better_fraction": 0.4576271186440678,
+      "wilcoxon_p": 0.19599589149239216
+    },
+    "c_quality_dice_valthr": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6023012796009568,
+      "mean_b": 0.6021046260838977,
+      "mean_difference": 0.0001966535170591768,
+      "ci95_patient_clustered": [
+        -1.669680090801559e-05,
+        0.00041377996973119766
+      ],
+      "ci95_video": [
+        -1.1743532223838927e-05,
+        0.0004237535606906204
+      ],
+      "a_better_fraction": 0.5169491525423728,
+      "wilcoxon_p": 0.3835203338133648
+    },
+    "c_quality_cldice": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6257617914025548,
+      "mean_b": 0.6237801608472417,
+      "mean_difference": 0.001981630555313102,
+      "ci95_patient_clustered": [
+        0.0014050566243003014,
+        0.0026092068345236505
+      ],
+      "ci95_video": [
+        0.0014170164018178233,
+        0.0025894915461814314
+      ],
+      "a_better_fraction": 0.7796610169491526,
+      "wilcoxon_p": 8.23761961907566e-10
+    },
+    "c_quality_ap": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6431801310837167,
+      "mean_b": 0.6425962337471419,
+      "mean_difference": 0.0005838973365746308,
+      "ci95_patient_clustered": [
+        0.00044055541286703193,
+        0.0007292019754772343
+      ],
+      "ci95_video": [
+        0.00045219606482094313,
+        0.0007133276662357595
+      ],
+      "a_better_fraction": 0.8050847457627118,
+      "wilcoxon_p": 1.5401613331992547e-13
+    },
+    "c_quality_ece": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.01421640361440955,
+      "mean_b": 0.014349310520271968,
+      "mean_difference": -0.0001329069058624153,
+      "ci95_patient_clustered": [
+        -0.00023779651158684417,
+        -3.345383806419487e-05
+      ],
+      "ci95_video": [
+        -0.00022874837683107538,
+        -3.838504856910526e-05
+      ],
+      "a_better_fraction": 0.6101694915254238,
+      "wilcoxon_p": 0.00665471252730227
+    },
+    "c_quality_brier": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.027284126192775975,
+      "mean_b": 0.027372810393686633,
+      "mean_difference": -8.868420091065631e-05,
+      "ci95_patient_clustered": [
+        -0.00010195176570668518,
+        -7.565993792200233e-05
+      ],
+      "ci95_video": [
+        -0.00010193786273442544,
+        -7.511132573187762e-05
+      ],
+      "a_better_fraction": 0.9152542372881356,
+      "wilcoxon_p": 5.469904508977284e-18
+    },
+    "c_quality_uncertainty_auc": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.9362283716203069,
+      "mean_b": 0.9362502053253011,
+      "mean_difference": -2.1833704994167857e-05,
+      "ci95_patient_clustered": [
+        -0.0001050189532443534,
+        6.13883359643043e-05
+      ],
+      "ci95_video": [
+        -0.00010445743338375208,
+        6.13311229140555e-05
+      ],
+      "a_better_fraction": 0.4152542372881356,
+      "wilcoxon_p": 0.2906374250052517
+    },
+    "d_inverse_variance_dice_036": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.5928525984531728,
+      "mean_b": 0.6000122532790515,
+      "mean_difference": -0.007159654825878691,
+      "ci95_patient_clustered": [
+        -0.008849729615738364,
+        -0.005681378123394465
+      ],
+      "ci95_video": [
+        -0.00882217184766726,
+        -0.0056824651345551164
+      ],
+      "a_better_fraction": 0.0423728813559322,
+      "wilcoxon_p": 1.6778025419817738e-19
+    },
+    "d_inverse_variance_dice_valthr": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.594617497896663,
+      "mean_b": 0.6021046260838977,
+      "mean_difference": -0.00748712818723465,
+      "ci95_patient_clustered": [
+        -0.009324686096766776,
+        -0.0059224279252909785
+      ],
+      "ci95_video": [
+        -0.009271107342405802,
+        -0.005880314680030924
+      ],
+      "a_better_fraction": 0.0847457627118644,
+      "wilcoxon_p": 1.896726858606609e-19
+    },
+    "d_inverse_variance_cldice": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6145463869690889,
+      "mean_b": 0.6237801608472417,
+      "mean_difference": -0.009233773878152576,
+      "ci95_patient_clustered": [
+        -0.011424481007961996,
+        -0.007217327971515989
+      ],
+      "ci95_video": [
+        -0.011544210237809162,
+        -0.007167376205958239
+      ],
+      "a_better_fraction": 0.11016949152542373,
+      "wilcoxon_p": 6.91740409239077e-18
+    },
+    "d_inverse_variance_ap": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6348373270647383,
+      "mean_b": 0.6425962337471419,
+      "mean_difference": -0.007758906682403973,
+      "ci95_patient_clustered": [
+        -0.009205780699236544,
+        -0.006432273525837296
+      ],
+      "ci95_video": [
+        -0.009241524080487356,
+        -0.00638979513514503
+      ],
+      "a_better_fraction": 0.025423728813559324,
+      "wilcoxon_p": 8.2088719222016e-20
+    },
+    "d_inverse_variance_ece": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.01454992148917741,
+      "mean_b": 0.014349310520271968,
+      "mean_difference": 0.00020061096890543995,
+      "ci95_patient_clustered": [
+        7.548173364352561e-05,
+        0.00033170119566263475
+      ],
+      "ci95_video": [
+        8.060037644367478e-05,
+        0.00032736593002741194
+      ],
+      "a_better_fraction": 0.3813559322033898,
+      "wilcoxon_p": 0.002667400225217729
+    },
+    "d_inverse_variance_brier": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.027695660308111887,
+      "mean_b": 0.027372810393686633,
+      "mean_difference": 0.00032284991442525036,
+      "ci95_patient_clustered": [
+        0.00026113643346142965,
+        0.00039113138818001913
+      ],
+      "ci95_video": [
+        0.00026163278432364453,
+        0.0003919068026350881
+      ],
+      "a_better_fraction": 0.09322033898305085,
+      "wilcoxon_p": 8.948405663806413e-18
+    },
+    "d_inverse_variance_uncertainty_auc": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.93621954193129,
+      "mean_b": 0.9362502053253011,
+      "mean_difference": -3.066339401103894e-05,
+      "ci95_patient_clustered": [
+        -0.00021950532885081867,
+        0.0001577292427460795
+      ],
+      "ci95_video": [
+        -0.0002203322115694885,
+        0.00016400534150500532
+      ],
+      "a_better_fraction": 0.4406779661016949,
+      "wilcoxon_p": 0.6278724196767209
+    },
+    "e_single_temperature_dice_036": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6150024041567296,
+      "mean_b": 0.6000122532790515,
+      "mean_difference": 0.014990150877678153,
+      "ci95_patient_clustered": [
+        0.010020342566394624,
+        0.021615193123619255
+      ],
+      "ci95_video": [
+        0.010132195973178493,
+        0.021723007665004478
+      ],
+      "a_better_fraction": 0.7966101694915254,
+      "wilcoxon_p": 3.4186578886194568e-12
+    },
+    "e_single_temperature_dice_valthr": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6233668402639525,
+      "mean_b": 0.6021046260838977,
+      "mean_difference": 0.021262214180054785,
+      "ci95_patient_clustered": [
+        0.015497628154522306,
+        0.028389372945470292
+      ],
+      "ci95_video": [
+        0.015531064678846402,
+        0.0285919238924502
+      ],
+      "a_better_fraction": 0.8050847457627118,
+      "wilcoxon_p": 3.9216047994180536e-14
+    },
+    "e_single_temperature_cldice": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6576956225189869,
+      "mean_b": 0.6237801608472417,
+      "mean_difference": 0.03391546167174538,
+      "ci95_patient_clustered": [
+        0.02710147619383766,
+        0.04254541326671219
+      ],
+      "ci95_video": [
+        0.027311496723351356,
+        0.042151068155493264
+      ],
+      "a_better_fraction": 0.8983050847457628,
+      "wilcoxon_p": 1.7548881796191233e-18
+    },
+    "e_single_temperature_ap": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6643556443378298,
+      "mean_b": 0.6425962337471419,
+      "mean_difference": 0.021759410590687766,
+      "ci95_patient_clustered": [
+        0.016429462340955173,
+        0.02721364525121128
+      ],
+      "ci95_video": [
+        0.01639400357363977,
+        0.027407814148851607
+      ],
+      "a_better_fraction": 0.788135593220339,
+      "wilcoxon_p": 1.0144997930730856e-12
+    },
+    "e_single_temperature_ece": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.018279686063886316,
+      "mean_b": 0.014349310520271968,
+      "mean_difference": 0.003930375543614347,
+      "ci95_patient_clustered": [
+        0.0029649735501586453,
+        0.004925821825968111
+      ],
+      "ci95_video": [
+        0.0029341569568635336,
+        0.0049022955649491405
+      ],
+      "a_better_fraction": 0.288135593220339,
+      "wilcoxon_p": 1.7791678366167537e-10
+    },
+    "e_single_temperature_brier": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.027266442556249798,
+      "mean_b": 0.027372810393686633,
+      "mean_difference": -0.0001063678374368394,
+      "ci95_patient_clustered": [
+        -0.00037022253123640504,
+        0.00013719551269623294
+      ],
+      "ci95_video": [
+        -0.0003571526657521463,
+        0.00013216034133461718
+      ],
+      "a_better_fraction": 0.5254237288135594,
+      "wilcoxon_p": 0.3438319945260907
+    },
+    "e_single_temperature_uncertainty_auc": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.9311602936734333,
+      "mean_b": 0.9362502053253011,
+      "mean_difference": -0.005089911651867765,
+      "ci95_patient_clustered": [
+        -0.006771943513826998,
+        -0.003368927879026144
+      ],
+      "ci95_video": [
+        -0.006858714355000883,
+        -0.0033700858767006666
+      ],
+      "a_better_fraction": 0.2966101694915254,
+      "wilcoxon_p": 4.480926911545812e-07
+    },
+    "single_uncalibrated_dice_036": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6180027834490421,
+      "mean_b": 0.6000122532790515,
+      "mean_difference": 0.017990530169990585,
+      "ci95_patient_clustered": [
+        0.012992572113146915,
+        0.024624491830281734
+      ],
+      "ci95_video": [
+        0.013068777370755999,
+        0.024724678424446568
+      ],
+      "a_better_fraction": 0.847457627118644,
+      "wilcoxon_p": 1.0089579979414767e-14
+    },
+    "single_uncalibrated_dice_valthr": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6233488322454622,
+      "mean_b": 0.6021046260838977,
+      "mean_difference": 0.021244206161564604,
+      "ci95_patient_clustered": [
+        0.015454810366741093,
+        0.028333892748765164
+      ],
+      "ci95_video": [
+        0.01546774313207506,
+        0.028552832552540746
+      ],
+      "a_better_fraction": 0.8135593220338984,
+      "wilcoxon_p": 3.6104176432170194e-14
+    },
+    "single_uncalibrated_cldice": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6541095516248078,
+      "mean_b": 0.6237801608472417,
+      "mean_difference": 0.03032939077756619,
+      "ci95_patient_clustered": [
+        0.023389906787482487,
+        0.038980577710242485
+      ],
+      "ci95_video": [
+        0.023687341404616605,
+        0.038690207132647765
+      ],
+      "a_better_fraction": 0.8728813559322034,
+      "wilcoxon_p": 8.158240033249455e-17
+    },
+    "single_uncalibrated_ap": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6643556443378298,
+      "mean_b": 0.6425962337471419,
+      "mean_difference": 0.021759410590687766,
+      "ci95_patient_clustered": [
+        0.016429462340955173,
+        0.02721364525121128
+      ],
+      "ci95_video": [
+        0.01639400357363977,
+        0.027407814148851607
+      ],
+      "a_better_fraction": 0.788135593220339,
+      "wilcoxon_p": 1.0144997930730856e-12
+    },
+    "single_uncalibrated_ece": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.018096600936909252,
+      "mean_b": 0.014349310520271968,
+      "mean_difference": 0.0037472904166372927,
+      "ci95_patient_clustered": [
+        0.0032504381651474318,
+        0.004256270353528713
+      ],
+      "ci95_video": [
+        0.0032411153802284765,
+        0.004250235264264944
+      ],
+      "a_better_fraction": 0.059322033898305086,
+      "wilcoxon_p": 1.7548881796191233e-18
+    },
+    "single_uncalibrated_brier": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.027959957075970685,
+      "mean_b": 0.027372810393686633,
+      "mean_difference": 0.0005871466822840493,
+      "ci95_patient_clustered": [
+        0.00028726874482520073,
+        0.0008750646619893474
+      ],
+      "ci95_video": [
+        0.00030469389243558195,
+        0.0008647558756268156
+      ],
+      "a_better_fraction": 0.3135593220338983,
+      "wilcoxon_p": 1.8084179851775418e-05
+    },
+    "single_uncalibrated_uncertainty_auc": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.928883305536361,
+      "mean_b": 0.9362502053253011,
+      "mean_difference": -0.007366899788940102,
+      "ci95_patient_clustered": [
+        -0.009109927150217826,
+        -0.005628679570102862
+      ],
+      "ci95_video": [
+        -0.009213054125608994,
+        -0.005599073203583637
+      ],
+      "a_better_fraction": 0.2288135593220339,
+      "wilcoxon_p": 2.5234249954273217e-11
+    },
+    "f_fused_temperature_dice_036": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.598943770348495,
+      "mean_b": 0.6000122532790515,
+      "mean_difference": -0.0010684829305565662,
+      "ci95_patient_clustered": [
+        -0.0014089637741481384,
+        -0.0007048676654775831
+      ],
+      "ci95_video": [
+        -0.001406472106634291,
+        -0.0006930848249968453
+      ],
+      "a_better_fraction": 0.288135593220339,
+      "wilcoxon_p": 1.4477705216039103e-08
+    },
+    "f_fused_temperature_dice_valthr": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6019626442443441,
+      "mean_b": 0.6021046260838977,
+      "mean_difference": -0.0001419818395538253,
+      "ci95_patient_clustered": [
+        -0.0002826938374813806,
+        -4.513698647554338e-06
+      ],
+      "ci95_video": [
+        -0.0002770947158674988,
+        -1.0892371046840344e-05
+      ],
+      "a_better_fraction": 0.423728813559322,
+      "wilcoxon_p": 0.10000328141358139
+    },
+    "f_fused_temperature_cldice": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6264843147112781,
+      "mean_b": 0.6237801608472417,
+      "mean_difference": 0.002704153864036295,
+      "ci95_patient_clustered": [
+        0.0022211859363318997,
+        0.003206304072287581
+      ],
+      "ci95_video": [
+        0.002243262290410323,
+        0.0031942737158853016
+      ],
+      "a_better_fraction": 0.8728813559322034,
+      "wilcoxon_p": 1.4031635027283666e-16
+    },
+    "f_fused_temperature_ap": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.6425962337471419,
+      "mean_b": 0.6425962337471419,
+      "mean_difference": 0.0,
+      "ci95_patient_clustered": [
+        0.0,
+        0.0
+      ],
+      "ci95_video": [
+        0.0,
+        0.0
+      ],
+      "a_better_fraction": 0.0,
+      "wilcoxon_p": null
+    },
+    "f_fused_temperature_ece": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.013763082378820193,
+      "mean_b": 0.014349310520271968,
+      "mean_difference": -0.0005862281414517741,
+      "ci95_patient_clustered": [
+        -0.0010833728951808962,
+        -0.00013280100778549663
+      ],
+      "ci95_video": [
+        -0.0010651700352444372,
+        -0.000121026859255639
+      ],
+      "a_better_fraction": 0.5932203389830508,
+      "wilcoxon_p": 0.024338121220354378
+    },
+    "f_fused_temperature_brier": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.02721361948385001,
+      "mean_b": 0.027372810393686633,
+      "mean_difference": -0.00015919090983662715,
+      "ci95_patient_clustered": [
+        -0.00019162519977105263,
+        -0.0001279329367430025
+      ],
+      "ci95_video": [
+        -0.00019270484010613234,
+        -0.0001284051147730582
+      ],
+      "a_better_fraction": 0.864406779661017,
+      "wilcoxon_p": 1.3114949966088648e-16
+    },
+    "f_fused_temperature_uncertainty_auc": {
+      "videos": 118,
+      "proxy_patients": 112,
+      "mean_a": 0.9373307932205054,
+      "mean_b": 0.9362502053253011,
+      "mean_difference": 0.0010805878952043506,
+      "ci95_patient_clustered": [
+        0.000986944536370403,
+        0.0011667007397004024
+      ],
+      "ci95_video": [
+        0.0009919156174523552,
+        0.0011716886649484177
+      ],
+      "a_better_fraction": 0.9830508474576272,
+      "wilcoxon_p": 5.164261153703856e-21
+    }
+  },
+  "run_time_seconds": 377.0
+}
