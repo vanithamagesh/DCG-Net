@@ -46,3 +46,23 @@ def test_video_smc_registers_synthetic_clip():
     err = [G.corner_error(r["A"][t], G.compose(c["A"][0], G.invert(c["A"][t])), (192, 192)) for t in range(20)]
     base = [G.corner_error(np.array([[1.0, 0, 0], [0, 1, 0]]), G.compose(c["A"][0], G.invert(c["A"][t])), (192, 192)) for t in range(20)]
     assert np.median(err) < 2.0 and np.median(err) < 0.5 * np.median(base)
+
+
+def test_refinement_safeguard_rejects_implausible_steps():
+    from scipy import ndimage as ndi
+    from dcgvideo.smc.refine import icp_refine, plausible
+    assert plausible(G.similarity([3, -2, 0.1, 0.05], (50, 50)))
+    assert not plausible(G.similarity([0, 0, 0.7, 0.0], (50, 50)))
+    assert not plausible(G.similarity([0, 0, 0.0, 0.4], (50, 50)))
+    assert not plausible(np.array([[np.nan, 0, 0], [0, 1, 0]]))
+    assert not plausible(np.array([[1.0, 0, 0], [0, -1, 0]]))
+    H = W = 200; yy, xx = np.mgrid[0:H, 0:W]
+    near = np.stack([np.clip(100 + 2 * (yy - 100), 0, H - 1), np.clip(100 + 2 * (xx - 100), 0, W - 1)])
+    D = np.zeros((H, W)); rng = np.random.default_rng(0)
+    pts = rng.uniform(60, 140, (200, 2)); w = np.ones(len(pts))
+    A0 = np.array([[1.0, 0, 0], [0, 1.0, 0]])
+    stats = {}
+    A = icp_refine(A0, pts, w, near, D, tau=(80.0, 80.0), iters=4, stats=stats)
+    assert np.allclose(A, A0) and stats["rejected"] == 1
+    A = icp_refine(A0, pts, w, near, D, tau=(80.0, 80.0), iters=4, max_log_scale=1.0)
+    assert not plausible(A)

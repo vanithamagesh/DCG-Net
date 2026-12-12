@@ -41,6 +41,7 @@ class SMCConfig:
     min_quality: float = 0.05
     fps: float = 25.0
     seed: int = 0
+    uniform_point_weights: bool = False
     device: str = "cpu"
     extra: dict = field(default_factory=dict)
 
@@ -62,7 +63,7 @@ class VideoSMC:
         fus = Fusion(canvas, pooling=cfg.pooling, device=cfg.device)
         center = (W / 2, H / 2)
         theta = np.full((T, 4), np.nan); ess = np.full(T, np.nan); cost = np.full(T, np.nan)
-        fused = np.zeros(T, bool); rescued = np.zeros(T, bool); preds = {}; observed = []
+        fused = np.zeros(T, bool); rescued = np.zeros(T, bool); preds = {}; observed = []; icp_stats = {}
 
         def pred(t):
             if t == ref:
@@ -105,7 +106,7 @@ class VideoSMC:
             pf.reset(np.zeros(4))
             for n, t in enumerate(order):
                 p = pred(t)
-                pts, w = lik.frame_points(p["mean"], p["var"], valid[t], rng)
+                pts, w = lik.frame_points(p["mean"], None if cfg.uniform_point_weights else p["var"], valid[t], rng)
                 pf.predict()
                 gate = max(cfg.gate_abs, cfg.gate_mult * float(np.median(observed))) if observed else np.inf
                 if len(pts) >= 10 and q[t] > 0:
@@ -117,7 +118,7 @@ class VideoSMC:
                         if not cfg.icp_iters:
                             return
                         th0 = pf.estimate(); A0 = G.similarity(th0, center); A0[:, 2] += (px, py)
-                        A1 = icp_refine(A0, pts_np, w_np, NN[1], NN[0], (tau0, 2.0), cfg.icp_iters)
+                        A1 = icp_refine(A0, pts_np, w_np, NN[1], NN[0], (tau0, 2.0), cfg.icp_iters, stats=icp_stats)
                         A1[:, 2] -= (px, py)
                         th1 = G.params_from_matrix(A1, center)
                         c0 = est_cost(); old_theta = pf.theta.copy(); pf.theta = pf.theta + (th1 - th0)
@@ -150,6 +151,7 @@ class VideoSMC:
         sl = (slice(int(round(py)), int(round(py)) + H), slice(int(round(px)), int(round(px)) + W))
         out = {"canvas": res, "ref_idx": ref, "theta": theta, "A": np.stack([G.similarity(th, center) for th in theta]),
                "ess": ess, "cost": cost, "fused": fused, "rescued": rescued, "quality": q, "pad": (px, py),
+               "icp_rejected": int(icp_stats.get("rejected", 0)),
                "fused_ref": {k: v[sl] for k, v in res.items()}, "ref_prob": preds[ref]["mean"], "ref_var": preds[ref]["var"]}
         if with_widths:
             out.update(widths=widths, widths_mean=widths_mean, width_series=width_series(widths_mean), disc=disc,
