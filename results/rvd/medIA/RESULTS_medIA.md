@@ -8,7 +8,7 @@ Protocol unchanged: 64 frames, stride 3, 384 px, three dropout passes, 256 parti
 
 ## A3. SVP rescoring at 25 fps (on the committed, pre-safeguard width series)
 
-The video files declare 30 fps (63 test, 19 validation, 280 training videos) or 24 fps (56, 14, 202); two training videos declare 25 fps. The dataset record states 25 fps for all videos. All analyses below repeat the published protocol with 25 fps in place of the file rate. They will be repeated on the safeguard series (A2) when those are complete.
+The video files declare 30 fps (63 test, 19 validation, 280 training videos) or 24 fps (56, 14, 202); two training videos declare 25 fps. The dataset record states 25 fps for all videos. All analyses below repeat the published protocol with 25 fps in place of the file rate. The learned classifier here used the six draw features as stored, at the file rate; the safeguard version below recomputes them at 25 fps. The repeat on the safeguard series is in the section \"A3 on the safeguard series\".
 
 | Test videos (118) | File rate (published) | 25 fps |
 |---|---|---|
@@ -42,7 +42,7 @@ Test videos, means (new run; committed run in brackets):
 
 Keyframe rows: single = single frame, pf = particle-filter fusion, ecc = stabilise-then-fuse.
 
-Reproducibility. The committed runs used four CPU threads, this run one. The network output then differs by up to 1.8e-7, and the particle filter amplifies this: in 106 of 118 test videos at least one frame's transform moved by more than 1 px (median of the per-video maximum 1.95 px), in 11 by more than 5 px. The aggregate metrics above are unchanged to the third decimal. The largest differences are in the videos where the safeguard fired (isolated below).
+Reproducibility. The new transforms differ from the committed ones in most videos: in 106 of 118 test videos at least one frame moved by more than 1 px (median of the per-video maximum 1.95 px), in 11 by more than 5 px. Two causes, both amplified by the particle filter. (1) The committed runs (`scripts/rvd_video.py`) created the dropout predictor once per worker process, and the seed of each frame's dropout masks was a running count of all frames that process had predicted, so the masks of a video depended on which videos the same worker had processed before it; the new runs create the predictor per video, so each video is reproducible on its own (test video 0003, the first video of its worker in the committed run, is reproduced exactly). (2) The committed runs used four CPU threads, these one; this changes the network output by up to 1.8e-7. The aggregate metrics are unchanged to the third decimal. The largest differences are in the videos where the safeguard fired (isolated below).
 
 Safeguard isolated (same predictions, same thread count, safeguard on and off):
 
@@ -266,6 +266,45 @@ Cases chosen from the new label-transfer results (legacy region): highest pf ap 
 In video 0248 the single-frame prediction also scores AP 0.094: the annotated vessel tree does not match the vessels visible in the keyframe, which points to a mismatch between annotation and frame rather than a registration failure.
 
 All recomputed values equal the stored ones. Run time about 12 minutes for the four videos (one thread, alongside B4). Script: `scripts/media_case_figure.py`; archive `pulsevessel_cases_v1.0.zip`.
+
+## A3 on the safeguard series (25 fps)
+
+Training = 477 stored series + 8 rerun with the safeguard (485 videos); validation and test = the A2 series. The six draw features of the classifier were recomputed at 25 fps from the saved width draws for every split (in the pre-safeguard A3 table above they had been left at the file rate).
+
+Safeguard in the eight training reruns: 49 rejected steps in total.
+
+| Video | SVP | Rejected steps | Committed run | Max abs rotation committed / rerun (rad) | Max abs log-scale committed / rerun | Fused frames (of 64) |
+|---|---|---|---|---|---|---|
+| 0093 | 1 | 11 | processed | 0.170 / 0.590 | 0.378 / 0.320 | 43 |
+| 0009 | 1 | 1 | failed (LinAlgError) |  / 0.009 |  / 0.024 | 60 |
+| 0274 | 0 | 1 | processed | 0.928 / 0.339 | 5.620 / 0.053 | 55 |
+| 0184 | 1 | 1 | processed | 0.316 / 0.297 | 1.435 / 0.283 | 57 |
+| 0306 | 0 | 1 | processed | 3.069 / 0.137 | 70.660 / 0.093 | 59 |
+| 0285 | 1 | 3 | processed | 2.827 / 0.048 | 68.362 / 0.053 | 50 |
+| 0342 | 1 | 31 | processed | 3.059 / 0.518 | 70.072 / 0.333 | 50 |
+| 0329 | 1 | 0 | processed | 0.714 / 0.009 | 0.911 / 0.006 | 61 |
+
+The reruns share only the reference frame's transform with the committed series, also for 0329 where no step was rejected: the committed run's dropout seeds depended on the processing order (A2, reproducibility). All eight rerun trajectories stay inside the bounds.
+
+| Test videos (118), 25 fps | Pre-safeguard series | Safeguard series |
+|---|---|---|
+| Six summaries: selected on validation (val AUROC) | profile_peak_max (0.808) | profile_peak_max (0.832) |
+| Selected summary: test AUROC | 0.655 (0.553 to 0.752) | 0.655 (0.551 to 0.756) |
+| Its threshold; accuracy / recall / specificity / precision | 0.346; 56.8 / 38.2 / 82.0 / 74.3 | 0.316; 58.5 / 44.1 / 78.0 / 73.2 |
+| Adjusted score: val AUROC; test AUROC | 0.872; 0.713 (0.614 to 0.804) | 0.895; 0.710 (0.615 to 0.798) |
+| Its threshold; accuracy / recall / specificity / precision | 1.648; 62.7 / 41.2 / 92.0 / 87.5 | 0.859; 66.9 / 60.3 / 76.0 / 77.4 |
+| Learned classifier: training videos (with SVP) | 484 (253) | 485 (254) |
+| Training CV AUROC, logistic / boosting; selected | 0.605 / 0.583; logistic | 0.607 / 0.610; boosting |
+| Validation AUROC | 0.818 | 0.830 (0.645 to 0.973) |
+| Test AUROC | 0.691 (0.594 to 0.782) | 0.728 (0.636 to 0.816) |
+| At its threshold: accuracy / recall / specificity / precision (flagged) | 62.7 / 45.6 / 86.0 / 81.6 (38) | 54.2 / 23.5 / 96.0 / 88.9 (18) |
+| Test AUROC, clips of at least 24 frames | 0.729 | 0.747 |
+
+Training-set check (485 training videos, 25 fps, AUROC of each summary; no fitting): median_series_peak 0.552, profile_peak_max 0.591, profile_peak_p90 0.570, profile_peak_mean 0.561, pooled_periodogram_peak 0.585, pc1_peak 0.574, profile_peak_fap 0.626. The validation-selected summary (maximum) is also the best of the six on the training videos; the adjusted score is higher than all six.
+
+The change of the learned classifier between the two columns mixes two changes (safeguard series and draw features at 25 fps), and its model choice was a near tie in cross-validation (boosting 0.610 against logistic 0.607); its test AUROC interval overlaps the adjusted score's.
+
+Run time: 15 min (draw features 5 min on four processes, training-free scores 2 min, classifier 5 min, training check 2 min); eight training reruns about 4 min each. Files: `A3/safeguard_*.json`, `A3/safeguard_training_rerun.csv`, `A3/safeguard_per_video_test.csv`, `A3/train_safeguard_rerun/`.
 
 ## B4. Semi-synthetic registration test on real keyframes
 
