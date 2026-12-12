@@ -23,7 +23,7 @@ from dcgvideo.sim.optics import OpticsRanges, apply_optics, sample_clip_optics
 from dcgvideo.stabilize import ecc_stabilize, fuse_with_transforms
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from media_video import lookup_predictor, ordered_predictions, sift_register, vessel_icp
+from media_video import lookup_predictor, ordered_predictions, sanitize, sift_register, vessel_icp
 from rvd_video import clean
 
 REGIMES = {"standard": MotionPrior(p_jump=0.05, jump_scale=8.0), "strong": MotionPrior(p_jump=0.12, jump_scale=14.0)}
@@ -83,6 +83,7 @@ def run(a, rvd):
         t0 = time.time(); A_ecc, ecc_ok = ecc_stabilize(frames, 0, valid); tim["ecc"] = time.time() - t0
         t0 = time.time(); A_icp, icp_fail, _ = vessel_icp(preds, valid, 0, cfg); tim["icp"] = time.time() - t0
         t0 = time.time(); A_sift, sift_fail, _ = sift_register(frames, valid, 0); tim["sift"] = time.time() - t0
+        A_ecc, _ = sanitize(A_ecc); A_icp, _ = sanitize(A_icp); A_sift, _ = sanitize(A_sift)
         eye = np.tile(np.array([[1.0, 0, 0], [0, 1.0, 0]]), (T, 1, 1))
         methods = {"pf": res["A"], "ecc": A_ecc, "icp": A_icp, "sift": A_sift, "none": eye}
         jump = np.array([G.corner_error(A_true[t], A_true[t - 1], hw) > 8.0 for t in range(1, T)])
