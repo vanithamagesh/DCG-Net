@@ -266,3 +266,55 @@ Cases chosen from the new label-transfer results (legacy region): highest pf ap 
 In video 0248 the single-frame prediction also scores AP 0.094: the annotated vessel tree does not match the vessels visible in the keyframe, which points to a mismatch between annotation and frame rather than a registration failure.
 
 All recomputed values equal the stored ones. Run time about 12 minutes for the four videos (one thread, alongside B4). Script: `scripts/media_case_figure.py`; archive `pulsevessel_cases_v1.0.zip`.
+
+## B4. Semi-synthetic registration test on real keyframes
+
+First annotated keyframe of each test video at 384 px; 40-frame clip warped by `sample_path` (standard: p_jump 0.05, jump scale 8; strong: 0.12, 14) with the simulator's per-frame degradations (`OpticsRanges`); frame 0 is the unwarped, undegraded keyframe. Network with three dropout passes on every frame; every method registers to frame 0; seeds identical across methods. Errors are corner errors against the known transform over frames 1 to 39; a frame without a transform counts as an infinite error. SuperRetina not run (weights not reachable).
+
+**Standard regime** (118 clips).
+
+| Method | Pooled median (px) | Pooled 90th pct (px) | Within 2 px | Median after a jump (px) | Frames without transform | Mean per-clip median (px) | Fused-map AP |
+|---|---|---|---|---|---|---|---|
+| pf | 1.07 | 4.53 | 73.1% | 2.936 | 0.00% | 2.28 | 0.6009 |
+| ecc | 4.85 | 19.84 | 20.4% | 8.669 | 0.00% | 15.94 | 0.4933 |
+| icp | 1.80 | 40.75 | 53.3% | 20.704 | 0.07% | 7.74 | 0.5762 |
+| sift | 1.23 | 6.65 | 66.1% | 3.229 | 0.91% | 4.78 | 0.5873 |
+| none | 18.91 | 37.46 | 0.6% | 28.999 | 0.00% | 20.68 | 0.2960 |
+
+Jump frames (true step above 8 px): 252. Single keyframe AP 0.6646.
+
+| Comparison | Mean A | Mean B | A − B | 95% CI (proxy-patient clustered) | 95% CI (video) | A better | Wilcoxon p |
+|---|---|---|---|---|---|---|---|
+| median_error_ecc_minus_pf | 15.9409 | 2.2786 | 13.6623 | 5.1411 to 24.0029 | 5.2889 to 24.0878 | 0.07 | < 1e-4 |
+| ap_pf_minus_ecc | 0.6009 | 0.4933 | 0.1076 | 0.0921 to 0.1242 | 0.0922 to 0.1246 | 0.97 | < 1e-4 |
+| median_error_icp_minus_pf | 7.7378 | 2.2786 | 5.4593 | 3.0797 to 8.0066 | 3.0477 to 8.2234 | 0.18 | < 1e-4 |
+| ap_pf_minus_icp | 0.6009 | 0.5762 | 0.0247 | 0.0190 to 0.0312 | 0.0189 to 0.0315 | 0.93 | < 1e-4 |
+| median_error_sift_minus_pf | 4.7762 | 2.2786 | 2.4977 | -0.7807 to 7.7726 | -0.7954 to 8.2571 | 0.42 | 0.0797 |
+| ap_pf_minus_sift | 0.6009 | 0.5873 | 0.0136 | 0.0097 to 0.0179 | 0.0097 to 0.0178 | 0.78 | < 1e-4 |
+| median_error_none_minus_pf | 20.6825 | 2.2786 | 18.4039 | 16.3067 to 20.4730 | 16.4600 to 20.4326 | 0.01 | < 1e-4 |
+| ap_pf_minus_none | 0.6009 | 0.2960 | 0.3049 | 0.2878 to 0.3216 | 0.2880 to 0.3210 | 0.99 | < 1e-4 |
+
+**Strong regime** (50 clips).
+
+| Method | Pooled median (px) | Pooled 90th pct (px) | Within 2 px | Median after a jump (px) | Frames without transform | Mean per-clip median (px) | Fused-map AP |
+|---|---|---|---|---|---|---|---|
+| pf | 1.18 | 11.81 | 66.0% | 6.391 | 0.00% | 4.67 | 0.6134 |
+| ecc | 11.31 | 92.43 | 15.0% | 19.210 | 0.00% | 31.75 | 0.4898 |
+| icp | 47.14 | 105.02 | 23.4% | 61.886 | 0.00% | 54.38 | 0.5112 |
+| sift | 1.00 | 8.68 | 71.2% | 6.421 | 2.56% | 12.48 | 0.6086 |
+| none | 41.39 | 80.80 | 0.6% | 54.034 | 0.00% | 44.36 | 0.3237 |
+
+Jump frames (true step above 8 px): 217. Single keyframe AP 0.6674.
+
+| Comparison | Mean A | Mean B | A − B | 95% CI (proxy-patient clustered) | 95% CI (video) | A better | Wilcoxon p |
+|---|---|---|---|---|---|---|---|
+| median_error_ecc_minus_pf | 31.7483 | 4.6736 | 27.0747 | 12.4177 to 47.9909 | 12.5223 to 47.5643 | 0.04 | < 1e-4 |
+| ap_pf_minus_ecc | 0.6134 | 0.4898 | 0.1236 | 0.1000 to 0.1486 | 0.1004 to 0.1475 | 0.96 | < 1e-4 |
+| median_error_icp_minus_pf | 54.3821 | 4.6736 | 49.7085 | 39.3787 to 59.0495 | 40.0806 to 59.0275 | 0.00 | < 1e-4 |
+| ap_pf_minus_icp | 0.6134 | 0.5112 | 0.1022 | 0.0823 to 0.1240 | 0.0824 to 0.1233 | 0.98 | < 1e-4 |
+| median_error_sift_minus_pf | 12.4814 | 4.6736 | 7.8078 | -4.6957 to 24.8560 | -4.8284 to 25.0754 | 0.62 | 0.2531 |
+| ap_pf_minus_sift | 0.6134 | 0.6086 | 0.0048 | -0.0018 to 0.0106 | -0.0012 to 0.0104 | 0.82 | 0.0003 |
+| median_error_none_minus_pf | 44.3569 | 4.6736 | 39.6833 | 34.4241 to 44.6501 | 34.4390 to 44.9297 | 0.04 | < 1e-4 |
+| ap_pf_minus_none | 0.6134 | 0.3237 | 0.2898 | 0.2594 to 0.3189 | 0.2600 to 0.3204 | 0.98 | < 1e-4 |
+
+Files: `B4_semisynthetic_registration.json`, `B4_per_video.csv`, raw rows in `B4_raw/`.
