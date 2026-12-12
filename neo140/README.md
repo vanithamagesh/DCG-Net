@@ -52,6 +52,34 @@ python evaluate.py --data dataset.pt --runs runs --out results.json
 `run_all.sh` trains five configurations (full, orbit_only, single_gauss,
 no_hnoise, no_pretrain) for three seeds each, about 1–1.5 h on 4 CPU cores.
 
+## First results (3-seed ensemble, test = 885 NEOs with non-NEOWISE diameters)
+
+NLL = negative log-likelihood of the infrared log10 D (lower is better).
+Brackets are bootstrap 95% intervals of the full model's improvement.
+
+| Model | NLL all | NLL with colours (n=338) | Median diameter error, with colours | NLL 70–280 m (n=179) | Recall at 10% FPR, 70–280 m |
+|---|---|---|---|---|---|
+| Fixed albedo 0.14 | −0.009 | −0.180 | 34% | −0.145 | 0.73 |
+| Population mixture | −0.037 | −0.219 | 43% | −0.173 | 0.73 |
+| Averaged colours + boosting (Moeyens/Ivezić-style) | −0.076 | −0.253 | 28% | −0.076 | 0.66 |
+| Orbit prior only | −0.143 | −0.295 | 38% | −0.132 | 0.72 |
+| **Full model** | **−0.174** | **−0.386** | **27%** | **−0.190** | 0.72 |
+
+* Full vs averaged-colour boosting: NLL gain 0.097 [0.052, 0.144] overall,
+  0.116 [0.037, 0.183] in the 70–280 m window.
+* What colours add beyond orbit (full vs orbit-only), objects with colours:
+  NLL gain 0.091 [0.044, 0.132]; median diameter error 38% → 27%.
+* Ablations (NLL gain of full model): mixture output vs single Gaussian
+  0.139 [0.078, 0.189] in the window (AUC +0.028 [0.009, 0.052]);
+  modelling H noise 0.091 [0.052, 0.128] in the window (AUC +0.012
+  [0.003, 0.023]); main-belt pretraining 0.058 [0.011, 0.098] with colours.
+* **Not achieved yet:** ranking for the 140 m decision. Recall at 10% FPR and
+  AUC are statistically indistinguishable from a fixed 0.14 albedo
+  (window recall change −1.3 per 100 [−12, +10]), and calibration in the
+  window is no better (ECE 0.12 vs 0.10). Only 65 window objects have colours.
+* Seed-to-seed variance is large (single-seed test NLL −0.08 to −0.17 for the
+  full model); report ensembles.
+
 ## Not yet done
 
 * `fink_fetch.py` (per-detection ZTF photometry with phase angles) is written
