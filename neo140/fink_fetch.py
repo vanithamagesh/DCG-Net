@@ -15,7 +15,7 @@ so a missing object usually means no associated alerts, not a failed request.
 
 Usage: python fink_fetch.py names.txt OUTDIR [--batch 20] [--workers 2]
 """
-import argparse, json, os, time, urllib.request
+import argparse, json, os, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 import numpy as np, pandas as pd
 
@@ -35,6 +35,17 @@ def fetch(names, retries=4):
             req = urllib.request.Request(API, data=body, headers={'Content-Type': 'application/json'})
             with urllib.request.urlopen(req, timeout=600) as r:
                 return json.load(r)
+        except urllib.error.HTTPError as e:
+            if e.code == 400:
+                # one unknown designation rejects the whole batch: query singly
+                if len(names) == 1:
+                    return []
+                out = []
+                for n in names:
+                    out += fetch([n], retries) or []
+                return out
+            print('retry', k, names[0], repr(e)[:120], flush=True)
+            time.sleep(5 * 2 ** k)
         except Exception as e:
             print('retry', k, names[0], repr(e)[:120], flush=True)
             time.sleep(5 * 2 ** k)
