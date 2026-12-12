@@ -83,10 +83,10 @@ def video(a):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model, ck_thr = D.load_checkpoint(a.weights, device, p_drop=a.p_drop)
     thr = a.threshold if a.threshold is not None else ck_thr
-    base = V.make_dcgnet_predictor(model, T=a.mc_video, device=device, keep=a.mc_video); cache = {}
+    cache = {}; state = {}
 
     def pred(frame):
-        r = base(frame); cache[id(frame)] = (r["mean"], r["var"]); return r
+        r = state["base"](frame); cache[id(frame)] = (r["mean"], r["var"]); return r
     vids = [v for v in rvd.videos("testing") if Path(rvd.video_path(v)).exists()]
     vids = [vids[i] for i in np.random.default_rng(0).permutation(len(vids))]
     vids = ([a.example] if a.example else []) + [v for v in vids if v != a.example]
@@ -103,7 +103,7 @@ def video(a):
         ref = min(ref, len(frames) - 1)
         mask = read_mask(kf.mask, shape=frames[ref].shape[:2])
         cfg = V.SMCConfig(n_particles=256, fps=fps / a.stride, device="cpu", seed=0)
-        cache.clear()
+        cache.clear(); state["base"] = V.make_dcgnet_predictor(model, T=a.mc_video, device=device, keep=a.mc_video)
         res = V.VideoSMC(pred, cfg).run(frames, ref_idx=ref)
         valid = [D.fov_from_image(f) for f in frames]
         probs = [cache[id(f)][0] for f in frames]; vars_ = [cache[id(f)][1] for f in frames]

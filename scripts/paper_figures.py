@@ -51,7 +51,7 @@ def overview(a, plt):
     f = Path(a.out) / f"overview_{a.pipeline_video}.npz"
     if not f.exists():
         overview_data(a)
-    z = np.load(f); fps = float(z["fps"]); H, W = z["fused"].shape; cx, cy, r = z["disc"][:3]
+    z = np.load(f); fps = a.svp_fps / 3 if a.svp_fps else float(z["fps"]); H, W = z["fused"].shape; cx, cy, r = z["disc"][:3]
     Wm = np.asarray(z["widths_mean"], float); ok = np.isfinite(Wm).mean(0) >= 0.8; idx = np.nonzero(ok)[0]; Wc = m.clean_columns(Wm.copy())
     peaks = np.array([band_peak(Wc[:, j], fps)[0] for j in range(Wc.shape[1])]); j = int(np.argmax(peaks)); best = idx[np.nonzero(Wc.std(0) > -1)[0][j]] if len(idx) == Wc.shape[1] else idx[j]
     fig = plt.figure(figsize=(9.6, 5.6)); g1 = fig.add_gridspec(1, 4, left=0.03, right=0.985, top=0.9, bottom=0.55, wspace=0.16)
@@ -99,6 +99,14 @@ MAP_VIDEOS = [("P", "0087"), ("Q", "0299"), ("R", "0316"), ("S", "1098")]
 SVP_VIDEOS = [(1, "0235"), (1, "0048"), (1, "0092"), (0, "0345"), (0, "0301"), (0, "1239")]
 
 
+def map_videos(a):
+    return [(c, v) for c, v in zip("PQRS", a.map_videos)] if a.map_videos else MAP_VIDEOS
+
+
+def svp_videos(a):
+    return [(1, v) for v in a.svp_videos[:3]] + [(0, v) for v in a.svp_videos[3:]] if a.svp_videos else SVP_VIDEOS
+
+
 def pipeline_cache(a, video):
     f = Path(a.out) / "cache" / f"{video}.npz"
     if f.exists():
@@ -127,8 +135,8 @@ def pipeline_cache(a, video):
 
 
 def map_gallery(a, plt):
-    fig, ax = plt.subplots(len(MAP_VIDEOS), 5, figsize=(9.6, 7.9), gridspec_kw={"wspace": 0.03, "hspace": 0.06})
-    for i, (clinic, video) in enumerate(MAP_VIDEOS):
+    fig, ax = plt.subplots(len(map_videos(a)), 5, figsize=(9.6, 7.9), gridspec_kw={"wspace": 0.03, "hspace": 0.06})
+    for i, (clinic, video) in enumerate(map_videos(a)):
         z = pipeline_cache(a, video); v = z["fov"].astype(bool) & z["covered"].astype(bool); thr = float(z["threshold"]); y = z["mask"].astype(bool)
         p = z["fused"].astype(np.float32); b = p >= thr; d = 2 * (b & y & v).sum() / max((b & v).sum() + (y & v).sum(), 1)
         err = np.ones(y.shape + (3,)); err[y & b] = (0.1, 0.1, 0.1); err[~y & b] = (0.957, 0.447, 0.188); err[y & ~b] = (0.145, 0.490, 0.878); err[~v] = (0.94, 0.94, 0.93)
@@ -146,8 +154,8 @@ def svp_gallery(a, plt):
     import rvd_svp_profiles as m
     from dcgvideo.svp.spectral import band_peak
     fig = plt.figure(figsize=(9.6, 5.6)); outer = fig.add_gridspec(2, 3, left=0.02, right=0.985, top=0.93, bottom=0.1, wspace=0.2, hspace=0.5)
-    for n, (label, video) in enumerate(SVP_VIDEOS):
-        z = pipeline_cache(a, video); fps = float(z["fps"]); cx, cy, r = z["disc"][:3]; H, W = z["mask"].shape
+    for n, (label, video) in enumerate(svp_videos(a)):
+        z = pipeline_cache(a, video); fps = a.svp_fps / 3 if a.svp_fps else float(z["fps"]); cx, cy, r = z["disc"][:3]; H, W = z["mask"].shape
         Wm = np.asarray(z["widths_mean"], float); ok = np.nonzero(np.isfinite(Wm).mean(0) >= 0.8)[0]; Wc = m.clean_columns(Wm.copy()); sc = m.scores(Wm.copy(), fps)
         inner = outer[n // 3, n % 3].subgridspec(1, 2, width_ratios=[0.85, 1.15], wspace=0.34)
         a0 = fig.add_subplot(inner[0, 0]); a1 = fig.add_subplot(inner[0, 1])
@@ -166,7 +174,7 @@ def svp_gallery(a, plt):
 
 
 def cache_all(a, plt):
-    for _, v in MAP_VIDEOS + SVP_VIDEOS:
+    for _, v in map_videos(a) + svp_videos(a):
         pipeline_cache(a, v)
 
 
@@ -424,7 +432,7 @@ def main():
     ap.add_argument("which", nargs="+", choices=list(FIGS)); ap.add_argument("--out", default="results/rvd/figures")
     ap.add_argument("--test", default="results/rvd/video_final"); ap.add_argument("--transfer", default="results/rvd/video_transfer")
     ap.add_argument("--synthetic", default="results/synthetic/per_clip.csv"); ap.add_argument("--ablation", default="results/ablation/ablation.json")
-    ap.add_argument("--analysis", default="results/rvd/analysis"); ap.add_argument("--video", default="0130"); ap.add_argument("--pipeline-video", default="0123"); ap.add_argument("--root", default="data/rvd"); ap.add_argument("--weights", default="runs_rvd/finetune/model.pt"); ap.add_argument("--threads", type=int, default=4); ap.add_argument("--svp-threshold", type=float, default=1.718); ap.add_argument("--bgr", action="store_true")
+    ap.add_argument("--analysis", default="results/rvd/analysis"); ap.add_argument("--video", default="0130"); ap.add_argument("--pipeline-video", default="0123"); ap.add_argument("--root", default="data/rvd"); ap.add_argument("--weights", default="runs_rvd/finetune/model.pt"); ap.add_argument("--threads", type=int, default=4); ap.add_argument("--svp-threshold", type=float, default=1.718); ap.add_argument("--svp-fps", type=float); ap.add_argument("--map-videos", nargs=4); ap.add_argument("--svp-videos", nargs=6); ap.add_argument("--bgr", action="store_true")
     a = ap.parse_args(); plt = style(); Path(a.out).mkdir(parents=True, exist_ok=True)
     for k in a.which:
         FIGS[k](a, plt)
