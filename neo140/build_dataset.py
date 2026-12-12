@@ -13,10 +13,11 @@ Splits (by object, never shared):
   neo_test : NEOs with a diameter in SsODNet but none at JPL
              (mostly Spitzer; also radar and other sources)
 """
-import argparse, json
+import argparse, glob, json, os
 import numpy as np, pandas as pd, pyarrow.parquet as pq, torch
 
-MAXTOK = 32
+MAXTOK = 48          # up to 16 catalogue colours + 6 ZTF phase-curve fits + 26 ZTF detections
+MAX_CAT, MAX_DET = 16, 26
 LN10 = np.log(10.0)
 
 def L(x):
@@ -28,6 +29,8 @@ def main():
     ap.add_argument('--jpl', required=True)
     ap.add_argument('--out', required=True)
     ap.add_argument('--max-pretrain', type=int, default=0, help='subsample pretrain set (0 = all)')
+    ap.add_argument('--ssoft', help='Fink SSOFT SHG1G2 parquet (ZTF g/r phase-curve fits)')
+    ap.add_argument('--fink', nargs='*', default=[], help='directories of fink_fetch.py detection parts')
     ap.add_argument('--seed', type=int, default=0)
     a = ap.parse_args()
     rng = np.random.default_rng(a.seed)
@@ -92,30 +95,11 @@ def main():
         df = df.drop(df.index[drop])
     df = df.reset_index(drop=True)
 
-    # ---- colour tokens ----------------------------------------------
-    tr = df['split'].isin(['pretrain', 'neo_train']).to_numpy()
-    def vocab(col, min_count=20):
-        from collections import Counter
-        c = Counter()
-        for v in df.loc[tr, col]:
-            c.update(L(v))
-        keep = [k for k, n in c.most_common() if n >= min_count]
-        return {k: i + 1 for i, k in enumerate(keep)}      # 0 = unknown/rare
-    V = {k: vocab('colors.' + k) for k in ['index', 'facility', 'phot_sys', 'technique']}
-    # per-index standardisation from training objects
-    vals = {}
-    for idx, val in zip(df.loc[tr, 'colors.index'], df.loc[tr, 'colors.color.value']):
-        for k, v in zip(L(idx), L(val)):
-            if v is not None and np.isfinite(v):
-                vals.setdefault(k, []).append(v)
-    stats = {k: (float(np.median(v)), float(np.std(v) + 1e-3)) for k, v in vals.items() if len(v) >= 20}
-
-    N = len(df)
-    tok_num = np.zeros((N, MAXTOK, 3), np.float32)       # z-value, log10 err, raw err
-    tok_cat = np.zeros((N, MAXTOK, 4), np.int64)         # index, facility, phot_sys, technique
-    mask = np.zeros((N, MAXTOK), bool)
-    ntok = np.zeros(N, np.int64)
-    best_err = np.full(N, np.nan, np.float32)
+    # ---- photometry tokens --------------------------------------------
+    # every token: (index, value, error, phase_deg, facility, phot_sys, technique)
+    df['qkey'] = np.where(df['number'].notna(), df['number'].fillna(0).astype('int64').astype(str),
+                          df['id'].astype(str).str.replace('_', ' '))
+    tokens = [[] for _ in range(len(df))]
     for n, row in enumerate(df[['colors.index', 'colors.color.value', 'colors.color.error.min',
                                 'colors.color.error.max', 'colors.facility', 'colors.phot_sys',
                                 'colors.technique']].itertuples(index=False)):
@@ -123,25 +107,102 @@ def main():
         toks = []
         for t in range(len(idx)):
             v = val[t] if t < len(val) else None
-            if v is None or not np.isfinite(v) or idx[t] not in stats:
+            if v is None or not np.isfinite(v):
                 continue
-            e = np.nanmax([abs(emin[t]) if t < len(emin) and emin[t] is not None else np.nan,
-                           abs(emax[t]) if t < len(emax) and emax[t] is not None else np.nan])
-            if not np.isfinite(e) or e <= 0:
-                e = 0.1
-            e = float(np.clip(e, 0.005, 2.0))
-            mu, sd = stats[idx[t]]
-            toks.append((e, (v - mu) / sd, idx[t], fac[t] if t < len(fac) else None,
+            es = [abs(x) for x in (emin[t] if t < len(emin) else None, emax[t] if t < len(emax) else None)
+                  if x is not None and np.isfinite(x)]
+            e = max(es) if es else 0.1
+            toks.append((idx[t], v, e, 0.0, fac[t] if t < len(fac) else None,
                          ps[t] if t < len(ps) else None, te[t] if t < len(te) else None))
-        toks.sort(key=lambda z: z[0])                     # keep the most precise
-        toks = toks[:MAXTOK]
-        for k, (e, z, ix, f, p, tq) in enumerate(toks):
-            tok_num[n, k] = (np.clip(z, -10, 10), np.log10(e), e)
+        toks.sort(key=lambda z: z[2])
+        tokens[n] += toks[:MAX_CAT]
+    n_cat = np.array([len(t) for t in tokens])
+
+    n_fit = np.zeros(len(df), np.int64)
+    if a.ssoft:
+        so = pd.read_parquet(a.ssoft)
+        so = so[so['status'] == 2]
+        so['qkey'] = np.where(pd.to_numeric(so['sso_number'], errors='coerce').notna(),
+                              pd.to_numeric(so['sso_number'], errors='coerce').fillna(0).astype('int64').astype(str),
+                              so['sso_name'].astype(str))
+        so = so.drop_duplicates('qkey').set_index('qkey')
+        pos = {k: i for i, k in enumerate(df['qkey'])}
+        for k, r in so.iterrows():
+            n = pos.get(k)
+            if n is None:
+                continue
+            ph = float(r['max_phase'])
+            add = []
+            eHg, eHr = r['err_H_1'], r['err_H_2']
+            if np.isfinite(r['H_1']) and np.isfinite(r['H_2']) and np.isfinite(eHg) and np.isfinite(eHr):
+                add.append(('ztf_Hg-Hr', r['H_1'] - r['H_2'], float(np.hypot(eHg, eHr)), ph))
+                add.append(('ztf_Hr-Hcat', r['H_2'] - df['H'].iat[n], float(np.hypot(eHr, df['Herr'].iat[n])), ph))
+            for b, f in ((1, 'g'), (2, 'r')):
+                for gname in ('G1', 'G2'):
+                    v, e = r[f'{gname}_{b}'], r[f'err_{gname}_{b}']
+                    if np.isfinite(v) and np.isfinite(e):
+                        add.append((f'ztf_{gname}_{f}', v, float(e), ph))
+            for (ix, v, e, ph_) in add:
+                tokens[n].append((ix, float(v), e, ph_, 'ZTF-SSOFT', 'AB', 'SHG1G2'))
+            n_fit[n] = len(add)
+
+    n_det = np.zeros(len(df), np.int64)
+    if a.fink:
+        parts = [pd.read_parquet(f) for d in a.fink for f in sorted(glob.glob(os.path.join(d, 'part_*.parquet')))]
+        det = pd.concat([p for p in parts if len(p)], ignore_index=True)
+        det = det[np.isfinite(det['reduced_mag']) & (det['mag_err'] > 0) & (det['mag_err'] < 0.5)]
+        pos = {k: i for i, k in enumerate(df['qkey'])}
+        rng2 = np.random.default_rng(a.seed)
+        for q, g in det.groupby('query'):
+            n = pos.get(str(q))
+            if n is None:
+                continue
+            Hc = df['H'].iat[n]
+            per = MAX_DET // 2
+            pick = []
+            for fid in (1, 2):
+                gf = g[g['fid'] == fid]
+                if len(gf) > per:
+                    gf = gf.iloc[rng2.choice(len(gf), per, replace=False)]
+                pick.append(gf)
+            g = pd.concat(pick)
+            for r in g.itertuples(index=False):
+                tokens[n].append(('ztf_det_' + ('g' if r.fid == 1 else 'r'), r.reduced_mag - Hc,
+                                  float(r.mag_err), float(r.phase), 'ZTF', 'AB', 'DET'))
+            n_det[n] = len(g)
+
+    # ---- vocabularies and per-index standardisation (training objects only)
+    tr = df['split'].isin(['pretrain', 'neo_train']).to_numpy()
+    from collections import Counter
+    cnt = {k: Counter() for k in ('index', 'facility', 'phot_sys', 'technique')}
+    vals = {}
+    for n in np.flatnonzero(tr):
+        for (ix, v, e, ph, f, p, tq) in tokens[n]:
+            cnt['index'][ix] += 1; cnt['facility'][f] += 1; cnt['phot_sys'][p] += 1; cnt['technique'][tq] += 1
+            vals.setdefault(ix, []).append(v)
+    V = {k: {x: i + 1 for i, (x, c) in enumerate(cnt[k].most_common()) if c >= 20} for k in cnt}
+    for k in V:
+        V[k] = {x: i + 1 for i, x in enumerate(V[k])}
+    stats = {k: (float(np.median(v)), float(np.std(np.clip(v, np.percentile(v, 1), np.percentile(v, 99))) + 1e-3))
+             for k, v in vals.items() if len(v) >= 20}
+
+    N = len(df)
+    tok_num = np.zeros((N, MAXTOK, 3), np.float32)       # z-value, log10 err, phase/30
+    tok_cat = np.zeros((N, MAXTOK, 4), np.int64)         # index, facility, phot_sys, technique
+    mask = np.zeros((N, MAXTOK), bool)
+    ntok = np.zeros(N, np.int64)
+    best_err = np.full(N, np.nan, np.float32)
+    for n in range(N):
+        toks = [t for t in tokens[n] if t[0] in stats][:MAXTOK]
+        for k, (ix, v, e, ph, f, p, tq) in enumerate(toks):
+            mu, sd = stats[ix]
+            e = float(np.clip(e if np.isfinite(e) and e > 0 else 0.1, 0.005, 5.0))
+            tok_num[n, k] = (np.clip((v - mu) / sd, -10, 10), np.log10(e), ph / 30.0)
             tok_cat[n, k] = (V['index'].get(ix, 0), V['facility'].get(f, 0),
                              V['phot_sys'].get(p, 0), V['technique'].get(tq, 0))
             mask[n, k] = True
         ntok[n] = len(toks)
-        g = [e for (e, z, ix, *_ ) in toks if ix in ('g-i', 'g-r')]
+        g = [t[2] for t in toks if t[0] in ('g-i', 'g-r')]
         best_err[n] = min(g) if g else np.nan
 
     # ---- orbit / context features ---------------------------------------
@@ -162,15 +223,18 @@ def main():
         logD=torch.tensor(df['logD'].to_numpy(np.float32)),
         s_logD=torch.tensor(df['s_logD'].to_numpy(np.float32)),
         is_neo=torch.tensor(df['is_neo'].to_numpy()), ntok=torch.tensor(ntok),
-        best_err=torch.tensor(best_err),
+        best_err=torch.tensor(best_err), n_cat=torch.tensor(n_cat), n_fit=torch.tensor(n_fit),
+        n_det=torch.tensor(n_det),
         split=df['split'].to_numpy().tolist(), name=df['id'].astype(str).tolist(),
         vocab_sizes={k: len(v) + 1 for k, v in V.items()}, colour_stats=stats,
     )
     torch.save(out, a.out)
     s = pd.Series(out['split']).value_counts()
     print('objects per split:\n', s.to_string())
-    print('with >=1 colour token per split:\n',
-          pd.Series(out['split'])[ntok > 0].value_counts().to_string())
+    sp = pd.Series(out['split'])
+    print(pd.DataFrame({'objects': sp.value_counts(), 'any_photometry': sp[ntok > 0].value_counts(),
+                        'catalogue_colours': sp[n_cat > 0].value_counts(), 'ztf_fit': sp[n_fit > 0].value_counts(),
+                        'ztf_detections': sp[n_det > 0].value_counts()}).fillna(0).astype(int).to_string())
 
 if __name__ == '__main__':
     main()

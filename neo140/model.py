@@ -56,7 +56,7 @@ class MixtureHead(nn.Module):
 class ColourEncoder(nn.Module):
     def __init__(self, vocab_sizes, d=64, layers=2, heads=4, drop=0.1):
         super().__init__()
-        self.num = nn.Linear(2, d)
+        self.num = nn.Linear(3, d)          # value, log10 error, phase angle / 30
         self.emb = nn.ModuleList(nn.Embedding(vocab_sizes[k], d)
                                  for k in ['index', 'facility', 'phot_sys', 'technique'])
         enc = nn.TransformerEncoderLayer(d, heads, 2 * d, drop, batch_first=True,
@@ -67,7 +67,7 @@ class ColourEncoder(nn.Module):
         self.norm = nn.LayerNorm(d)
 
     def forward(self, tok_num, tok_cat, mask):
-        x = self.num(tok_num[..., :2])
+        x = self.num(tok_num)
         for j, e in enumerate(self.emb):
             x = x + e(tok_cat[..., j])
         has = mask.any(1)

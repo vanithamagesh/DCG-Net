@@ -100,7 +100,7 @@ def metrics(p, logD, s_lab, I_sub):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--data', required=True); ap.add_argument('--runs', required=True)
+    ap.add_argument('--data', required=True); ap.add_argument('--runs', required=True, nargs='+')
     ap.add_argument('--out', required=True); ap.add_argument('--boot', type=int, default=1000)
     a = ap.parse_args()
     D = torch.load(a.data, weights_only=False)
@@ -114,7 +114,7 @@ def main():
     for name, f in baselines(D, ix).items():
         preds[name] = f(te)
     # trained configs: ensemble over seeds (mixture averaging)
-    for f in sorted(glob.glob(os.path.join(a.runs, '*_s*.npy'))):
+    for f in sorted(f for r in a.runs for f in glob.glob(os.path.join(r, '*_s*.npy'))):
         cfg = os.path.basename(f).rsplit('_s', 1)[0]
         r = np.load(f, allow_pickle=True).item()['neo_test']
         assert (r['idx'] == te).all()
@@ -132,6 +132,11 @@ def main():
                'with_colours': np.flatnonzero(ntok > 0),
                'window_with_colours': np.flatnonzero((Dm >= 70) & (Dm <= 280) & (ntok > 0)),
                'no_colours': np.flatnonzero(ntok == 0)}
+    if 'n_det' in D:
+        ndet = D['n_det'].numpy()[te]; nfit = D['n_fit'].numpy()[te]
+        subsets['with_ztf_detections'] = np.flatnonzero(ndet > 0)
+        subsets['window_with_ztf_detections'] = np.flatnonzero((Dm >= 70) & (Dm <= 280) & (ndet > 0))
+        subsets['with_ztf_fit'] = np.flatnonzero(nfit > 0)
     table = {m: {s: metrics(p, logD, s_lab, I) for s, I in subsets.items()} for m, p in preds.items()}
 
     # bootstrap differences vs full model
@@ -139,7 +144,7 @@ def main():
     comps = {}
     if 'full' in preds:
         for other in [k for k in preds if k != 'full']:
-            for s in ['all_test', 'window_70_280m', 'with_colours']:
+            for s in [x for x in ['all_test', 'window_70_280m', 'with_colours', 'window_with_colours', 'with_ztf_detections'] if x in subsets]:
                 I = subsets[s]; d_nll, d_rec, d_auc = [], [], []
                 for _ in range(a.boot):
                     J = rng.choice(I, len(I))
