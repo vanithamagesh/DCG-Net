@@ -102,6 +102,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--data', required=True); ap.add_argument('--runs', required=True, nargs='+')
     ap.add_argument('--out', required=True); ap.add_argument('--boot', type=int, default=1000)
+    ap.add_argument('--flags', help="CSV with 'name', optional 'exclude' and boolean subset columns")
     a = ap.parse_args()
     D = torch.load(a.data, weights_only=False)
     split = np.array(D['split'])
@@ -132,11 +133,23 @@ def main():
                'with_colours': np.flatnonzero(ntok > 0),
                'window_with_colours': np.flatnonzero((Dm >= 70) & (Dm <= 280) & (ntok > 0)),
                'no_colours': np.flatnonzero(ntok == 0)}
+    if a.flags:
+        import pandas as pd
+        fl = pd.read_csv(a.flags).set_index('name')
+        tn = pd.Index(np.array(D['name'])[te])
+        keep = ~fl['exclude'].reindex(tn).fillna(False).to_numpy(bool) if 'exclude' in fl else np.ones(len(te), bool)
+        for c in [c for c in fl.columns if c != 'exclude']:
+            flag = fl[c].reindex(tn).fillna(False).to_numpy(bool)
+            subsets[c] = np.flatnonzero(flag)
+            subsets[c + '_70_280m'] = np.flatnonzero(flag & (Dm >= 70) & (Dm <= 280))
+        print(f'excluding {int((~keep).sum())} test objects flagged in {a.flags}')
     if 'n_det' in D:
         ndet = D['n_det'].numpy()[te]; nfit = D['n_fit'].numpy()[te]
         subsets['with_ztf_detections'] = np.flatnonzero(ndet > 0)
         subsets['window_with_ztf_detections'] = np.flatnonzero((Dm >= 70) & (Dm <= 280) & (ndet > 0))
         subsets['with_ztf_fit'] = np.flatnonzero(nfit > 0)
+    if a.flags:
+        subsets = {k: np.intersect1d(v, np.flatnonzero(keep)) for k, v in subsets.items()}
     table = {m: {s: metrics(p, logD, s_lab, I) for s, I in subsets.items()} for m, p in preds.items()}
 
     # bootstrap differences vs full model
@@ -144,7 +157,7 @@ def main():
     comps = {}
     if 'full' in preds:
         for other in [k for k in preds if k != 'full']:
-            for s in [x for x in ['all_test', 'window_70_280m', 'with_colours', 'window_with_colours', 'with_ztf_detections'] if x in subsets]:
+            for s in [x for x in ['all_test', 'window_70_280m', 'with_colours', 'window_with_colours', 'with_ztf_detections', 'spitzer_verified'] if x in subsets]:
                 I = subsets[s]; d_nll, d_rec, d_auc = [], [], []
                 for _ in range(a.boot):
                     J = rng.choice(I, len(I))
