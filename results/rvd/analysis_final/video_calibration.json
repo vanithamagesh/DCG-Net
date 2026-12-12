@@ -1,0 +1,18 @@
+{
+ "videos": 40,
+ "pooled_ece_20_bins": {
+  "rel_single": 0.017845460358445548,
+  "rel_stab": 0.009462148380536245,
+  "rel_fused": 0.014068710429784564
+ },
+ "low_bin_share_single": 0.20204726004012485,
+ "error_rate_all": {
+  "unc_temporal": 0.04304167541780431,
+  "unc_single": 0.041807194935341595
+ },
+ "error_rate_at_80pct": {
+  "unc_temporal": 0.00470619279653933,
+  "unc_epistemic": 0.0045153260115357915,
+  "unc_single": 0.005366007969084195
+ }
+}
