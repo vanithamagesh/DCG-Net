@@ -63,7 +63,7 @@ def main():
     ap.add_argument('--data', required=True); ap.add_argument('--features', choices=['avg', 'avg_phys'], default='avg')
     ap.add_argument('--context', choices=['mixed', 'neo'], default='mixed'); ap.add_argument('--seed', type=int, default=0)
     ap.add_argument('--n-context', type=int, default=10000); ap.add_argument('--n-estimators', type=int, default=8)
-    ap.add_argument('--threads', type=int, default=4); ap.add_argument('--out', required=True)
+    ap.add_argument('--threads', type=int, default=4); ap.add_argument('--chunk', type=int, default=1000); ap.add_argument('--out', required=True)
     a = ap.parse_args()
     os.environ.setdefault('TABPFN_ALLOW_CPU_LARGE_DATASET', '1')   # CPU-only machine; slow but permitted
     from tabpfn import TabPFNRegressor
@@ -84,7 +84,9 @@ def main():
     res = {}
     for sp in ['neo_val', 'neo_test']:
         I = ix[sp]
-        out = m.predict(X[I], output_type='full')
+        parts = [m.predict(X[I[j:j + a.chunk]], output_type='full') for j in range(0, len(I), a.chunk)]
+        out = dict(criterion=parts[0]['criterion'], logits=torch.cat([q['logits'] for q in parts]),
+                   mean=np.concatenate([np.asarray(q['mean']) for q in parts]))
         mix = to_mixture(out, H[I])
         crit, lg = out['criterion'], out['logits']
         nll_l = crit(lg, torch.tensor(l[I], dtype=lg.dtype)).detach().cpu().numpy()
