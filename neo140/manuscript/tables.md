@@ -218,3 +218,16 @@ In-sample (Murray protocol): mean MAE 0.278, Murray 0.175, reduction 37.1%.
 | NEO-140, orbit only (osculating) | +0.007 [+0.005, +0.009] | +0.213 [+0.203, +0.223] |
 | NEO-140, orbit + proper elements | +0.024 [+0.023, +0.026] | +0.287 [+0.277, +0.296] |
 | NEO-140, orbit + proper elements + colours | +0.041 [+0.039, +0.043] | +0.346 [+0.336, +0.357] |
+
+
+### TabPFN v2 and scoring rules (gain relative to NEO-140 + ZTF phase-curve physics)
+
+| Model | NLL all (Eq. 11) | NLL 70–280 m | NLL with fit | Gain (Eq. 11) | Gain (no convolution) | Cov68 (Eq. 11 / none) | Window AUC | Window recall |
+|---|---|---|---|---|---|---|---|---|
+| Fixed albedo 0.14 | -0.022 | -0.146 | -0.166 | -0.197 [-0.242, -0.157] | -0.165 [-0.244, -0.094] | 0.74 / 0.66 | 0.870 | 0.723 |
+| Averaged colours + GBM | -0.094 | -0.085 | -0.248 | -0.124 [-0.177, -0.084] | -0.061 [-0.147, +0.014] | 0.74 / 0.63 | 0.875 | 0.685 |
+| NEO-140, + ZTF pair colour | -0.193 | -0.161 | -0.367 | -0.025 [-0.044, -0.006] | -0.020 [-0.050, +0.011] | 0.72 / 0.55 | 0.882 | 0.685 |
+| NEO-140, + ZTF phase-curve physics | -0.218 | -0.170 | -0.498 | (reference) | (reference) | 0.73 / 0.57 | 0.885 | 0.700 |
+| TabPFN v2, averaged colours (NEO context) | -0.223 | -0.195 | -0.403 | +0.003 [-0.025, +0.028] | +0.102 [+0.045, +0.155] | 0.76 / 0.65 | 0.892 | 0.708 |
+| TabPFN v2, + phase-curve features (NEO context) | -0.239 | -0.205 | -0.462 | +0.021 [-0.007, +0.043] | +0.115 [+0.060, +0.168] | 0.76 / 0.63 | 0.889 | 0.700 |
+| Ensemble: phase-curve NEO-140 + TabPFN (NEO context) | -0.244 | -0.203 | -0.498 | +0.026 [+0.012, +0.037] | +0.129 [+0.095, +0.160] | 0.76 / 0.62 | 0.891 | 0.715 |

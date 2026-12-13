@@ -21,7 +21,7 @@ te = ix['neo_test']
 fl = pd.read_csv(f'{S}/out/test_flags_phys.csv').set_index('name').reindex(pd.Index(np.array(D['name'])[te]))
 keep = ~fl['exclude'].fillna(False).to_numpy(bool); ph = fl['with_ztf_phys'].fillna(False).to_numpy(bool)
 y = D['logD'].numpy()[te].astype(np.float64); s = D['s_logD'].numpy()[te].astype(np.float64)
-d = 10 ** y; win = (d >= 70) & (d <= 280)
+d = 10 ** D['logD'].numpy()[te]; win = (d >= 70) & (d <= 280)   # float32, as in evaluate.py (178 objects)
 Dp = torch.load(f'{S}/out/dataset_pair.pt', weights_only=False)   # baselines exactly as in Table 2
 assert list(Dp['name']) == list(D['name'])
 base = {k: f(te) for k, f in EV.baselines(Dp, ix).items()}
@@ -39,7 +39,8 @@ def mix(a, b):
     """Equal-weight mixture of two predictive mixtures."""
     return dict(lw=np.concatenate([np.asarray(a['lw'], np.float64) - np.log(2), np.asarray(b['lw'], np.float64) - np.log(2)], 1),
                 muD=np.concatenate([a['muD'], b['muD']], 1), sD=np.concatenate([a['sD'], b['sD']], 1),
-                logD_mean=0.5 * (np.asarray(a['logD_mean']) + np.asarray(b['logD_mean'])))
+                logD_mean=0.5 * (np.asarray(a['logD_mean']) + np.asarray(b['logD_mean'])),
+                p140=0.5 * (np.asarray(a['p140']) + np.asarray(b['p140'])))
 
 
 if 'tabpfn_avg_phys_neo' in preds:
@@ -81,4 +82,10 @@ for rule, conv in [('A (label-convolved, Eq. 11)', True), ('B (not convolved)', 
 for k, p in models.items():
     e = np.asarray(p['logD_mean']) - y
     print(f'  RMSE {k:50s} all {np.sqrt(np.mean(e[keep] ** 2)):.3f}  fit {np.sqrt(np.mean(e[keep & ph] ** 2)):.3f}')
+for k, p in models.items():
+    for sn in ['all', 'window']:
+        r = EV.metrics(p, y, s, np.flatnonzero(subs[sn]))
+        out.setdefault('decision', {}).setdefault(k, {})[sn] = r
+        print(f"  decision {k:50s} {sn:6s} AUC {r.get('auc', float('nan')):.3f} recall {r.get('recall_at_fpr10', float('nan')):.3f} "
+              f"Brier {r['brier_soft']:.3f} ECE {r['ece_soft']:.3f} MFE {100 * r['median_frac_err']:.0f}%")
 json.dump(out, open(f'{S}/out/scoring_rules.json', 'w'), indent=1)
