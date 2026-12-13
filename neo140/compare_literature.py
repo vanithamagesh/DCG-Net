@@ -15,13 +15,14 @@ te = ix['neo_test']; names = np.array(D['name'])[te]
 fl = pd.read_csv(f'{S}/out/test_flags.csv').set_index('name')
 keep = ~fl['exclude'].reindex(pd.Index(names)).fillna(False).to_numpy(bool)
 base = {k: f(te) for k, f in EV.baselines(D, ix).items()}
-preds = F.load_preds(D, te, [f'{S}/{r}' for r in ['runs2','runs4','runs_orbit']])
+preds = F.load_preds(D, te, [f'{S}/{r}' for r in ['runs2','runs4','runs_orbit','runs5']])
 H = D['H'].numpy()[te]; y = D['logD'].numpy()[te]
 ntok = D['ntok'].numpy()[te]; be = D['best_err'].numpy()[te] if 'best_err' in D else None
 lp_true = 2 * (LOG_C - H / 5 - y)
 ptr = 10 ** (2 * (LOG_C - D['H'].numpy()[ix['neo_train']] / 5 - D['logD'].numpy()[ix['neo_train']]))
 models = {'Fixed 0.14': base['fixed_0.14'], 'Population mixture': base['pop_mixture'], 'Averaged colours + GBM': base['avgcol_gbm'],
           'Orbit prior only': preds['orbit_only'], 'NEO-140 catalogue': preds['catonly_full'], 'NEO-140 + pair': preds['pair_full']}
+if 'phys_full' in preds: models['NEO-140 + ZTF physics'] = preds['phys_full']
 subs = {'all': keep, 'with photometry': keep & (ntok > 0)}
 if be is not None:
     subs['precise colour (best err<0.05)'] = keep & (ntok > 0) & (np.nan_to_num(be, nan=9) < 0.05)

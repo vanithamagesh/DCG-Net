@@ -28,7 +28,8 @@ plt.rcParams.update({'font.size': 9, 'axes.spines.top': False, 'axes.spines.righ
 NAMES = {'fixed_0.14': 'Fixed albedo 0.14', 'pop_mixture': 'Population mixture',
          'avgcol_gbm': 'Averaged colours + GBM', 'orbit_only': 'Orbit prior only',
          'catonly_full': 'NEO-140, catalogue colours', 'ztf_full': 'NEO-140, + raw ZTF',
-         'pair_full': 'NEO-140, + ZTF pair colour', 'full': 'NEO-140 (full)',
+         'pair_full': 'NEO-140, + ZTF pair colour', 'phys_beta': 'NEO-140, + phase slope', 'phys_hz': 'NEO-140, + H fusion',
+         'phys_full': 'NEO-140, + ZTF phase-curve physics', 'full': 'NEO-140 (full)',
          'single_gauss': 'Single Gaussian', 'no_hnoise': 'No H-noise term', 'no_pretrain': 'No pretraining'}
 
 
@@ -273,7 +274,7 @@ def md_table(df):
     return s
 
 
-def tables(out, Rpair, R1, Rztf):
+def tables(out, Rpair, R1, Rztf, Rphys=None, Rmb=None):
     T = []
     keys = ['fixed_0.14', 'pop_mixture', 'avgcol_gbm', 'orbit_only', 'catonly_full', 'pair_full']
     for sub, lab in [('all_test', 'All test NEOs (n = 882)'), ('window_70_280m', '70–280 m (n = 178)'),
@@ -314,6 +315,38 @@ def tables(out, Rpair, R1, Rztf):
         rows.append({'Subset': sub, 'Raw ZTF tokens − catalogue': ci(c['nll_gain']) if c else '—',
                      'ZTF pair colour − catalogue': ci(d['nll_gain']) if d else '—'})
     T.append('### ZTF input variants (ΔNLL, positive = variant better)\n\n' + md_table(pd.DataFrame(rows)))
+    if Rphys is not None:
+        rows = []
+        for k in ['pair_full', 'phys_beta', 'phys_hz', 'phys_full']:
+            for sub in ['all_test', 'window_70_280m', 'with_colours', 'with_ztf_phys', 'window_with_ztf_phys', 'spitzer_verified']:
+                m = Rphys['metrics'].get(k, {}).get(sub)
+                if m:
+                    rows.append({'Model': NAMES.get(k, k), 'Subset': f"{sub} (n = {m['n']})", 'NLL': f"{m['nll']:.3f}",
+                                 'RMSE (dex)': f"{m['rmse_logD']:.3f}", 'Median |ΔD|/D': f"{100*m['median_frac_err']:.0f}%",
+                                 'AUC': f"{m['auc']:.3f}", 'Recall @ FPR 10%': f"{m['recall_at_fpr10']:.3f}",
+                                 'Brier': f"{m['brier_soft']:.3f}", 'ECE': f"{m['ece_soft']:.3f}"})
+        T.append('### ZTF phase-curve configurations\n\n' + md_table(pd.DataFrame(rows)))
+        rows = []
+        for other in ['fixed_0.14', 'pop_mixture', 'avgcol_gbm', 'orbit_only', 'catonly_full', 'pair_full', 'phys_beta', 'phys_hz']:
+            for sub in ['all_test', 'window_70_280m', 'with_colours', 'with_ztf_pair', 'window_with_ztf_pair', 'spitzer_verified']:
+                c = Rphys['bootstrap_vs_full'].get(f'phys_full_vs_{other}:{sub}')
+                if c and c.get('nll_gain') and not any(np.isnan(c['nll_gain'])):
+                    rows.append({'Comparison': f'vs {NAMES.get(other, other)}', 'Subset': sub, 'ΔNLL': ci(c['nll_gain']),
+                                 'ΔRecall per 100': ci100(c['recall_gain_per100']), 'ΔAUC': ci(c['auc_gain'])})
+        T.append('### Bootstrap differences, NEO-140 + ZTF phase-curve physics minus comparison\n\n' + md_table(pd.DataFrame(rows)))
+    if Rmb is not None:
+        rows = []
+        for r in Rmb['table']:
+            rows.append({'Model': r['model'], 'Log-albedo MAE': f"{r['mae_all']:.3f}",
+                         'Reduction': f"{100*r['red_all']:.1f}% [{100*r['red_ci'][0]:.1f}, {100*r['red_ci'][1]:.1f}]",
+                         'D < 5 km': f"{100*r['red_D < 5 km']:.1f}%", 'D ≥ 5 km': f"{100*r['red_D >= 5 km']:.1f}%",
+                         'RMSE log D': f"{r['rmse_logD']:.3f}", 'NLL': f"{r['nll_D']:.3f}" if 'nll_D' in r else '—'})
+        ins = Rmb['insample_murray']
+        T.append(f"### Main-belt comparison with Murray (2023): {Rmb['n_train']} training, {Rmb['n_test']} held-out asteroids\n\n"
+                 + md_table(pd.DataFrame(rows)) + f"\nIn-sample (Murray protocol): mean MAE {ins['mae_mean']:.3f}, "
+                 f"Murray {ins['mae_murray']:.3f}, reduction {100*(1-ins['mae_murray']/ins['mae_mean']):.1f}%.\n")
+        rows = [{'Model': k, 'ΔMAE vs Murray': ci(v['mae_gain']), 'ΔNLL vs Murray': ci(v['nll_gain'])} for k, v in Rmb['vs_murray'].items()]
+        T.append('### Main belt: paired bootstrap against the Murray re-implementation (positive = better)\n\n' + md_table(pd.DataFrame(rows)))
     open(os.path.join(out, 'tables.md'), 'w').write('\n\n'.join(T))
 
 
@@ -338,7 +371,10 @@ def main():
     fig_scatter(a.out, D, te, keep, base, preds); fig_forest(a.out, Rpair, R1, Rztf)
     fig_reliability(a.out, D, te, keep, base, preds)
     ex = fig_examples(a.out, D, te, keep, S)
-    tables(a.out, Rpair, R1, Rztf)
+    def opt(*p):
+        f = os.path.join(S, *p)
+        return json.load(open(f)) if os.path.exists(f) else None
+    tables(a.out, Rpair, R1, Rztf, opt('out', 'results_phys.json'), opt('mb', 'mb_results.json'))
     print('ztf stats', st); print('examples', ex)
 
 
