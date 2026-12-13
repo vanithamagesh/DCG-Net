@@ -31,6 +31,7 @@ def main():
     ap.add_argument('--max-pretrain', type=int, default=0, help='subsample pretrain set (0 = all)')
     ap.add_argument('--ssoft', help='Fink SSOFT SHG1G2 parquet (ZTF g/r phase-curve fits)')
     ap.add_argument('--fink', nargs='*', default=[], help='directories of fink_fetch.py detection parts')
+    ap.add_argument('--pairs', help='ztf_pairs.py CSV: same-night ZTF g-r colour on the SDSS scale')
     ap.add_argument('--seed', type=int, default=0)
     a = ap.parse_args()
     rng = np.random.default_rng(a.seed)
@@ -117,6 +118,19 @@ def main():
         toks.sort(key=lambda z: z[2])
         tokens[n] += toks[:MAX_CAT]
     n_cat = np.array([len(t) for t in tokens])
+
+    n_pair = np.zeros(len(df), np.int64)
+    if a.pairs:
+        pr = pd.read_csv(a.pairs, dtype={'qkey': str}).set_index('qkey')
+        pos = {k: i for i, k in enumerate(df['qkey'])}
+        for k, r in pr.iterrows():
+            n = pos.get(k)
+            if n is None:
+                continue
+            # same colour index as SDSS g-r, so the encoder reuses what it learned there
+            tokens[n].insert(0, ('g-r', float(r['gr_sdss']), float(r['gr_err']), float(r['mean_phase']),
+                                 'ZTF-pairs', 'AB', 'PAIR'))
+            n_pair[n] = 1
 
     n_fit = np.zeros(len(df), np.int64)
     if a.ssoft:
@@ -224,7 +238,7 @@ def main():
         s_logD=torch.tensor(df['s_logD'].to_numpy(np.float32)),
         is_neo=torch.tensor(df['is_neo'].to_numpy()), ntok=torch.tensor(ntok),
         best_err=torch.tensor(best_err), n_cat=torch.tensor(n_cat), n_fit=torch.tensor(n_fit),
-        n_det=torch.tensor(n_det),
+        n_det=torch.tensor(n_det), n_pair=torch.tensor(n_pair),
         split=df['split'].to_numpy().tolist(), name=df['id'].astype(str).tolist(),
         vocab_sizes={k: len(v) + 1 for k, v in V.items()}, colour_stats=stats,
     )
@@ -234,7 +248,8 @@ def main():
     sp = pd.Series(out['split'])
     print(pd.DataFrame({'objects': sp.value_counts(), 'any_photometry': sp[ntok > 0].value_counts(),
                         'catalogue_colours': sp[n_cat > 0].value_counts(), 'ztf_fit': sp[n_fit > 0].value_counts(),
-                        'ztf_detections': sp[n_det > 0].value_counts()}).fillna(0).astype(int).to_string())
+                        'ztf_detections': sp[n_det > 0].value_counts(),
+                        'ztf_pair_colour': sp[n_pair > 0].value_counts()}).fillna(0).astype(int).to_string())
 
 if __name__ == '__main__':
     main()
