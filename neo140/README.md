@@ -106,11 +106,36 @@ only 218 main-belt asteroids, so the encoder learned them from ~330 NEOs;
 only 26 test objects in the 70–280 m window have detections. Seed-to-seed
 spread remains large (single-seed test NLL −0.08 to −0.15).
 
+## Same-night ZTF g−r pair colours, retrained
+
+`ztf_pairs.py` pairs ZTF g and r detections of the same object taken within
+72 min, corrects phase reddening (fitted slope 0.47 mmag/deg), takes a
+weighted median per object and calibrates to SDSS g−r
+(g−r_SDSS = 0.141 + 0.766 g−r_ZTF; 0.06 mag scatter on 31 objects precise in
+both). Checks: r = 0.74 against precise SDSS g−r, C-types 0.47 vs S-types 0.61,
+r = 0.63 against log albedo for precise colours. Fink's SSOFT H_g − H_r is
+uncorrelated with it (r = 0.03), which is probably why the first ZTF attempt
+failed. The pair colour enters as an SDSS-scale g−r token; SSOFT and raw
+detections are dropped. Test objects with photometry: 338 → 417 (197 with a
+pair colour).
+
+NLL gain of the pair-colour model (positive = better; 3-seed ensembles):
+
+| Subset | n | vs catalogue-only | vs orbit-only |
+|---|---|---|---|
+| All test | 882 | +0.008 [−0.007, +0.024] | +0.039 [+0.016, +0.064] |
+| With a ZTF pair colour | 197 | +0.042 [−0.002, +0.083] | +0.090 [+0.033, +0.151] |
+| 70–280 m | 178 | −0.027 [−0.062, +0.011] | +0.008 [−0.041, +0.055] |
+| 70–280 m with a pair colour | 17 | +0.046 [−0.049, +0.133] | +0.212 [+0.106, +0.310] |
+
+Pair colours remove the harm of raw ZTF detections and give the best overall
+NLL so far (−0.193), with a borderline gain where they exist; recall and AUC
+for the 140 m decision are unchanged. Seed spread narrowed (−0.12 to −0.18).
+
 ## Not yet done
 
-* Summarise ZTF detections into physically motivated per-object features
-  (same-night g−r pairs to cancel rotation, phase-corrected colour) instead
-  of raw detection tokens.
+* More objects with pair colours near 140 m (only 17 in the test window):
+  ZTF alerts miss many fast movers; Rubin colours are the natural next source.
 * Only 68 test labels are verified against published tables; the full
   Trilling et al. 2016 and Hora et al. 2018 machine-readable tables would
   verify the rest.
