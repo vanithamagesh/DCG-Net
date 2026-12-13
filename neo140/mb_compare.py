@@ -63,8 +63,8 @@ def prop_features(P):
 
 
 # ------------------------------------------------------------------ Murray re-implementation
-def murray_net(width=64):
-    layers, i = [], 3
+def murray_net(width=64, n_in=3):
+    layers, i = [], n_in
     for _ in range(6):
         layers += [nn.Linear(i, width), nn.ReLU()]; i = width
     return nn.Sequential(*layers, nn.Linear(width, 1))
@@ -73,7 +73,10 @@ def murray_net(width=64):
 def part_murray(a):
     D, split, P, alb, err, tr, te = load(a)
     torch.set_num_threads(a.threads)
-    X = torch.tensor(prop_features(P)[:, :3]); y = np.log10(alb)
+    X = prop_features(P)[:, :3]
+    if a.with_h:                       # control: same network, with H as a fourth input
+        X = np.concatenate([X, ((D['H'].numpy() - 15.0) / 4.0)[:, None]], 1)
+    X = torch.tensor(X, dtype=torch.float32); y = np.log10(alb)
     preds_te, preds_tr = [], []
     for k in range(a.n_nets):
         rng = np.random.default_rng(100 + k); torch.manual_seed(100 + k)
@@ -86,7 +89,7 @@ def part_murray(a):
         yk = torch.tensor(np.log10(draw), dtype=torch.float32)
         perm = rng.permutation(len(tr)); nv = len(tr) // 5
         fit, val = perm[nv:], perm[:nv]
-        net = murray_net(); opt = torch.optim.Adam(net.parameters(), lr=1e-3)
+        net = murray_net(n_in=X.shape[1]); opt = torch.optim.Adam(net.parameters(), lr=1e-3)
         best, state, bad_ep = math.inf, None, 0
         Xtr = X[tr]
         for ep in range(a.max_epochs):
@@ -108,7 +111,7 @@ def part_murray(a):
         with torch.no_grad():
             preds_te.append(net(X[te]).squeeze(1).numpy()); preds_tr.append(net(X[tr]).squeeze(1).numpy())
         print(f'murray net {k}: epochs {ep + 1}, val RMSE {best:.4f}', flush=True)
-    np.save(os.path.join(a.out, 'murray.npy'), dict(te=np.mean(preds_te, 0), tr=np.mean(preds_tr, 0)), allow_pickle=True)
+    np.save(os.path.join(a.out, 'murray_h.npy' if a.with_h else 'murray.npy'), dict(te=np.mean(preds_te, 0), tr=np.mean(preds_tr, 0)), allow_pickle=True)
 
 
 # ------------------------------------------------------------------ NEO-140 pretraining stage
@@ -164,11 +167,17 @@ def part_eval(a):
     pts['Mean albedo (Murray reference)'] = np.full(len(te), m0)
     M = np.load(os.path.join(a.out, 'murray.npy'), allow_pickle=True).item()
     pts['Murray (2023) re-implementation'] = M['te']
+    if os.path.exists(os.path.join(a.out, 'murray_h.npy')):
+        Mh = np.load(os.path.join(a.out, 'murray_h.npy'), allow_pickle=True).item()
+        pts['Murray re-implementation + H input'] = Mh['te']
     y_tr = np.log10(alb[tr])
     insample = dict(mae_mean=float(np.abs(y_tr - y_tr.mean()).mean()), mae_murray=float(np.abs(y_tr - M['tr']).mean()))
     nll = {}
     # Murray / mean converted to diameter with a Gaussian of the training residual width
-    for k, p_tr in [('Mean albedo (Murray reference)', np.full(len(tr), m0)), ('Murray (2023) re-implementation', M['tr'])]:
+    ctrl = [('Mean albedo (Murray reference)', np.full(len(tr), m0)), ('Murray (2023) re-implementation', M['tr'])]
+    if 'Murray re-implementation + H input' in pts:
+        ctrl.append(('Murray re-implementation + H input', Mh['tr']))
+    for k, p_tr in ctrl:
         logD_tr = D['logD'].numpy()[tr]; H_tr = D['H'].numpy()[tr]
         r_tr = logD_tr - (LOG_C - 0.5 * p_tr - H_tr / 5)
         s = np.std(r_tr)
@@ -212,7 +221,7 @@ def part_eval(a):
     em = np.abs(y - pts['Murray (2023) re-implementation'])
     pair = {}
     for k in pts:
-        if k.startswith('NEO-140'):
+        if k.startswith('NEO-140') or k.endswith('+ H input'):
             d = em[B].mean(1) - np.abs(y - pts[k])[B].mean(1)
             pair[k] = dict(mae_gain=[float(np.percentile(d, q)) for q in (2.5, 50, 97.5)])
             if k in nll:
@@ -240,6 +249,7 @@ def main():
     ap.add_argument('--threads', type=int, default=2); ap.add_argument('--pre-epochs', type=int, default=6)
     ap.add_argument('--n-nets', type=int, default=5); ap.add_argument('--max-epochs', type=int, default=150)
     ap.add_argument('--patience', type=int, default=15)
+    ap.add_argument('--with-h', action='store_true', help='murray part: add H as an input (control)')
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     {'murray': part_murray, 'neo140': part_neo140, 'eval': part_eval}[a.part](a)
