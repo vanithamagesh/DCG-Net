@@ -584,7 +584,8 @@ The code for dataset construction, model, training, evaluation, ZTF retrieval, p
 - the JPL Small-Body Database query API;
 - the NEOWISE diameters and albedos v2.0 archive at the Planetary Data System;
 - the Fink ZTF solar-system API;
-- the published tables of Trilling et al. (2010, 2016).
+- the published tables of Trilling et al. (2010, 2016);
+- the NASA/IPAC Infrared Science Archive (IRSA): NEOWISE single exposures, Spitzer Heritage Archive frames and the Moving Object Search Tool (Figures S3–S4).
 
 The archived package also contains the retrieved ZTF detections, derived pair colours and phase-curve fits, test labels and flags, every trained checkpoint, the evaluation outputs behind each table, and per-object test predictions (median diameter, 68% interval and P(D > 140 m) for every model). The SsODNet table, the Fink phase-curve table and the NEOWISE archive are not redistributed and are downloaded from their sources.
 
@@ -596,7 +597,7 @@ The archived package also contains the retrieved ZTF detections, derived pair co
 
 **Competing interests.** [To be completed by the authors.]
 
-**Acknowledgements.** This work uses data from the NEOWISE and Spitzer missions, the Zwicky Transient Facility through the Fink broker, the SsODNet service of IMCCE, and the JPL Small-Body Database. [Standard acknowledgement texts required by ZTF, Fink, NEOWISE and Spitzer to be inserted by the authors.]
+**Acknowledgements.** This work uses data from the NEOWISE and Spitzer missions, the Zwicky Transient Facility through the Fink broker, the SsODNet service of IMCCE, the JPL Small-Body Database, and the NASA/IPAC Infrared Science Archive (IRSA). [Standard acknowledgement texts required by ZTF, Fink, NEOWISE, Spitzer and IRSA to be inserted by the authors.]
 
 # References
 
@@ -636,13 +637,15 @@ References marked [VERIFY] were not checked against the primary source in prepar
 
 # Supplementary material
 
-Full results tables for every subset and comparison, generated directly from the evaluation output, are provided in `tables.md`. Figure 4 is produced by `fink_cutouts.py`, Figure 8 by `phase_figure.py`, the phase-curve inputs by `augment_physics.py`, the TabPFN baseline by `tabpfn_baseline.py`, Table 11 by `scoring_rules.py`, the values of Table 9 for this work by `compare_literature.py`, and Table 10 by `mb_compare.py`. Figures S1 and S2 are produced by `fink_gallery.py`, Figure S3 by `neowise_images.py` and the per-object predictions by `export_predictions.py`.
+Full results tables for every subset and comparison, generated directly from the evaluation output, are provided in `tables.md`. Figure 4 is produced by `fink_cutouts.py`, Figure 8 by `phase_figure.py`, the phase-curve inputs by `augment_physics.py`, the TabPFN baseline by `tabpfn_baseline.py`, Table 11 by `scoring_rules.py`, the values of Table 9 for this work by `compare_literature.py`, and Table 10 by `mb_compare.py`. Figures S1 and S2 are produced by `fink_gallery.py`, Figure S3 by `neowise_images.py`, Figure S4 by `spitzer_images.py` and the per-object predictions by `export_predictions.py`.
 
 ![**Figure S1.** ZTF science images of the test object 2002 NV16 at six phase angles between 13° and 48°, retrieved from the Fink broker (63 × 63 pixels, about 1 arcmin; circle at the alert position). Labels give the band, the apparent PSF magnitude and, in brackets, the magnitude reduced to unit heliocentric and geocentric distance. The apparent brightness is dominated by distance; the reduced r magnitude fades from 21.88 at 13° to 22.91 at 48°, the dimming summarised by the slope in Figure 8b.](figures/figS1_phase_images.png)
 
 ![**Figure S2.** ZTF science images of twelve test NEOs with infrared diameters in the 70–280 m decision window, ordered by closeness to 140 m among those with Fink detections. Each panel shows the detection with the smallest photometric error. Labels give the infrared diameter, the median and 68% interval of the phase-curve NEO-140 prediction, its P(D > 140 m), and the band, apparent magnitude and date of the image. Objects below and above 140 m look alike in survey images; the size information comes from H, albedo evidence and the label, not from the image.](figures/figS2_window_gallery.png)
 
-![**Figure S3.** NEOWISE infrared images (IRSA; single exposures from the NEOWISE reactivation mission) of two NEOs whose training diameters come from NEOWISE (2015 GY, 143 m; 2016 PN, 160 m) and two test NEOs (2002 NV16, Spitzer diameter 144 m; 2002 XC91, 325 m). For each object the visit with the brightest predicted magnitude was taken from IRSA's Moving Object Search Tool; cutouts are 41 × 41 pixels (about 1.9 arcmin), centred on the predicted position. Columns: one 4.6 µm (W2) exposure; the median of all exposures aligned on the sky; the median aligned on the asteroid's predicted motion; the same for 3.4 µm (W1). S/N is a 2-pixel-radius aperture against the surrounding annulus. At 4.6 µm the signal is mostly thermal emission, which is what sets the infrared diameters; at 3.4 µm reflected light and thermal emission are comparable and the objects are fainter. 2002 NV16, with no NEOWISE diameter, is at most marginally detected (S/N 5) even in the stack.](figures/figS3_neowise_images.png)
+![**Figure S3.** NEOWISE infrared images (IRSA; single exposures from the NEOWISE reactivation mission) of two NEOs whose training diameters come from NEOWISE (2015 GY, 143 m; 2016 PN, 160 m) and two test NEOs with non-NEOWISE infrared diameters (2002 NV16, 144 m; 2002 XC91, 325 m). For each object the visit with the brightest predicted magnitude was taken from IRSA's Moving Object Search Tool; cutouts are 41 × 41 pixels (about 1.9 arcmin), centred on the predicted position. Columns: one 4.6 µm (W2) exposure; the median of all exposures aligned on the sky; the median aligned on the asteroid's predicted motion; the same for 3.4 µm (W1). S/N is a 2-pixel-radius aperture against the surrounding annulus. At 4.6 µm the signal is mostly thermal emission, which is what sets the infrared diameters; at 3.4 µm reflected light and thermal emission are comparable and the objects are fainter. 2002 NV16, with no NEOWISE diameter, is at most marginally detected (S/N 5) even in the stack.](figures/figS3_neowise_images.png)
+
+![**Figure S4.** Spitzer IRAC 4.5 µm images of four test NEOs from the NEOSurvey observations (Trilling et al. 2016) that produced their infrared diameters (113–198 m), retrieved from the Spitzer Heritage Archive at IRSA. The observing request pointed at each object was located with IRSA's Moving Object Search Tool; cutouts are 41 × 41 pixels (49 arcsec) of the basic calibrated frames, centred on the asteroid's predicted position at each frame's mid-exposure time. Columns: one frame; the median of all frames aligned on the sky; the median aligned on the asteroid. Spitzer tracked each asteroid during the observation, so stars are short trails in every frame and the asteroid is a point source, absent from the sky-aligned stack. Each object is detected at its predicted position. These thermal fluxes, with H, set the test diameters against which NEO-140 is scored.](figures/figS4_spitzer_images.png)
 
 # Author queries
 
