@@ -132,6 +132,41 @@ Pair colours remove the harm of raw ZTF detections and give the best overall
 NLL so far (−0.193), with a borderline gain where they exist; recall and AUC
 for the 140 m decision are unchanged. Seed spread narrowed (−0.12 to −0.18).
 
+## ZTF phase-curve physics, retrained
+
+`augment_physics.py` fits a linear phase curve m_r(φ) = H_z + βφ to each
+object's Fink detections (739 objects, 195 test NEOs) and adds (i) the phase
+slope β as a token and (ii) an inverse-variance fusion of catalogue H with
+H_z + δ inside the physics layer (`--config fuse_hz`; δ and the systematic
+error s_z are learned). β correlates with infrared log albedo, r = −0.43, on
+training and validation NEOs (`phase_figure.py`, Figure 8).
+
+NLL gain over the pair-colour model (3-seed ensembles, 500 bootstrap resamples):
+
+| Subset | n | + slope | + H fusion | + both |
+|---|---|---|---|---|
+| All test | 882 | +0.014 [−0.005, +0.028] | +0.013 [+0.005, +0.024] | +0.025 [+0.007, +0.045] |
+| With a phase-curve fit | 195 | +0.100 [+0.056, +0.147] | +0.056 [+0.023, +0.101] | +0.132 [+0.069, +0.197] |
+| 70–280 m | 178 | +0.012 [−0.010, +0.035] | −0.000 [−0.006, +0.004] | +0.010 [−0.012, +0.030] |
+
+Best overall NLL is now −0.218 (RMSE 0.209 dex); recall and AUC at 140 m are
+unchanged.
+
+## Main-belt comparison with Murray (2023) (`mb_compare.py`)
+
+143,036 main-belt asteroids with proper elements; 20% held out.
+
+| Model | log-albedo MAE reduction | NLL (log D) |
+|---|---|---|
+| Murray re-implementation (proper elements) | 36.2% | −0.701 |
+| Murray + H | 46.5% | −0.849 |
+| NEO-140, orbit + proper elements | 45.0% | −0.988 |
+| NEO-140, + colours | 51.0% | −1.047 |
+
+The re-implementation reproduces Murray's in-sample 37%. With matched
+inputs Murray's network is marginally better as a point predictor; NEO-140's
+advantage is the predictive distribution (≈0.14 nats per object).
+
 ## Not yet done
 
 * More objects with pair colours near 140 m (only 17 in the test window):
@@ -139,3 +174,4 @@ for the 140 m decision are unchanged. Seed spread narrowed (−0.12 to −0.18).
 * Only 68 test labels are verified against published tables; the full
   Trilling et al. 2016 and Hora et al. 2018 machine-readable tables would
   verify the rest.
+* TabPFN v2 baseline (needs access to huggingface.co for the weights).
