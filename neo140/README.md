@@ -21,6 +21,8 @@ a calibrated probability that the asteroid is larger than 140 m.
 | `neowise_images.py` | Real NEOWISE infrared images (Figure S3): IRSA moving-object search, frames from IRSA's public AWS bucket, stacks aligned on the asteroid |
 | `spitzer_images.py` | Real Spitzer IRAC 4.5 µm images (Figure S4) of test NEOs from the NEOSurvey observations behind their labels: IRSA moving-object search, SIA frame list, Spitzer Heritage Archive frames |
 | `ztf_fullframe.py` | Full-frame ZTF science images of an asteroid on one night (Figure S5): camera footprint, full quadrant, track region, per-exposure cutouts |
+| `make_animation.py` | Spitzer time-lapse of an asteroid (supplementary videos; GIF and MP4, needs ffmpeg for MP4) |
+| `technical_analyses.py` | Section 6.12 and Tables 12–13: H offset and scatter sensitivity, uncertainty budget, residuals by H, validation vs test offset, NEATM beaming-parameter sensitivity |
 | `manuscript/` | Manuscript (Markdown, Word, PDF), supplementary tables, all figures |
 
 Checkpoint folders map to the manuscript as follows: `runs1_catalogue_ablations`
@@ -139,6 +141,15 @@ python spitzer_images.py --obj "2002 VO85" "2002 VO85" --obj 208023 "1999 AQ10" 
 
 ```bash
 python ztf_fullframe.py --obj 363305 "2002 NV16" --night 2024-11-21 --cache work/ztf --out manuscript/figures/figS5_ztf_fullframe.png
+```
+
+```bash
+python make_animation.py --obj 434734 "2006 FX" --label "NEOSurvey D 198 m" --begin 2015-02-01 --end 2016-09-30 --cache work/irsa --out manuscript/animations/2006FX_spitzer
+python make_animation.py --obj 267940 "2004 EM20" --label "NEOSurvey D 160 m" --begin 2015-02-01 --end 2016-09-30 --cache work/irsa --out manuscript/animations/2004EM20_spitzer
+```
+
+```bash
+python technical_analyses.py . out/technical.json
 ```
 
 ```bash
