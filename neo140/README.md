@@ -167,6 +167,23 @@ The re-implementation reproduces Murray's in-sample 37%. With matched
 inputs Murray's network is marginally better as a point predictor; NEO-140's
 advantage is the predictive distribution (≈0.14 nats per object).
 
+## TabPFN v2 baseline (`tabpfn_baseline.py`, `scoring_rules.py`)
+
+TabPFN v2 (Hollmann et al. 2025; `tabpfn==2.1.3`, weights from Hugging Face) on
+the averaged-colour features, with NEOWISE NEOs as context; its 5,000-bin
+predictive histogram is converted to a mixture in log D and scored like NEO-140.
+
+| Model | NLL (Eq. 11) | gain vs phase-curve NEO-140, Eq. 11 | gain, no label convolution |
+|---|---|---|---|
+| TabPFN, averaged colours | −0.223 | +0.003 [−0.025, +0.028] | +0.102 [+0.045, +0.155] |
+| TabPFN, + phase-curve features | −0.239 | +0.021 [−0.007, +0.043] | +0.115 [+0.060, +0.168] |
+| Mixture NEO-140 + TabPFN | −0.244 | +0.026 [+0.012, +0.037] | +0.129 [+0.095, +0.160] |
+
+TabPFN matches NEO-140 in likelihood (the ranking depends on whether label
+noise is convolved); the mixture is best under both rules. The 140 m decision
+is unchanged. Note: `tabpfn` 2.1.3 needs scikit-learn < 1.7; the other
+baselines were computed with scikit-learn 1.10.0.
+
 ## Not yet done
 
 * More objects with pair colours near 140 m (only 17 in the test window):
@@ -174,4 +191,4 @@ advantage is the predictive distribution (≈0.14 nats per object).
 * Only 68 test labels are verified against published tables; the full
   Trilling et al. 2016 and Hora et al. 2018 machine-readable tables would
   verify the rest.
-* TabPFN v2 baseline (needs access to huggingface.co for the weights).
+* TabPFN with non-NEO context (too slow on CPU here).

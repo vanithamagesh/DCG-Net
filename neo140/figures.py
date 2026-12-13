@@ -274,7 +274,7 @@ def md_table(df):
     return s
 
 
-def tables(out, Rpair, R1, Rztf, Rphys=None, Rmb=None):
+def tables(out, Rpair, R1, Rztf, Rphys=None, Rmb=None, Rscore=None):
     T = []
     keys = ['fixed_0.14', 'pop_mixture', 'avgcol_gbm', 'orbit_only', 'catonly_full', 'pair_full']
     for sub, lab in [('all_test', 'All test NEOs (n = 882)'), ('window_70_280m', '70–280 m (n = 178)'),
@@ -347,6 +347,17 @@ def tables(out, Rpair, R1, Rztf, Rphys=None, Rmb=None):
                  f"Murray {ins['mae_murray']:.3f}, reduction {100*(1-ins['mae_murray']/ins['mae_mean']):.1f}%.\n")
         rows = [{'Model': k, 'ΔMAE vs Murray': ci(v['mae_gain']), 'ΔNLL vs Murray': ci(v['nll_gain'])} for k, v in Rmb['vs_murray'].items()]
         T.append('### Main belt: paired bootstrap against the Murray re-implementation (positive = better)\n\n' + md_table(pd.DataFrame(rows)))
+    if Rscore is not None:
+        rows = []
+        for k, r in Rscore['A (label-convolved, Eq. 11)'].items():
+            rb = Rscore['B (not convolved)'][k]; dec = Rscore.get('decision', {}).get(k, {})
+            g = lambda rr: ci(rr['gain_vs_ref_all']) if 'gain_vs_ref_all' in rr else '(reference)'
+            rows.append({'Model': k, 'NLL all (Eq. 11)': f"{r['all']:.3f}", 'NLL 70–280 m': f"{r['window']:.3f}",
+                         'NLL with fit': f"{r['with fit']:.3f}", 'Gain (Eq. 11)': g(r), 'Gain (no convolution)': g(rb),
+                         'Cov68 (Eq. 11 / none)': f"{r['cov68']:.2f} / {rb['cov68']:.2f}",
+                         'Window AUC': f"{dec.get('window', {}).get('auc', float('nan')):.3f}",
+                         'Window recall': f"{dec.get('window', {}).get('recall_at_fpr10', float('nan')):.3f}"})
+        T.append('### TabPFN v2 and scoring rules (gain relative to NEO-140 + ZTF phase-curve physics)\n\n' + md_table(pd.DataFrame(rows)))
     open(os.path.join(out, 'tables.md'), 'w').write('\n\n'.join(T))
 
 
@@ -374,7 +385,8 @@ def main():
     def opt(*p):
         f = os.path.join(S, *p)
         return json.load(open(f)) if os.path.exists(f) else None
-    tables(a.out, Rpair, R1, Rztf, opt('out', 'results_phys.json'), opt('mb', 'mb_results.json'))
+    tables(a.out, Rpair, R1, Rztf, opt('out', 'results_phys.json'), opt('mb', 'mb_results.json'),
+           opt('out', 'scoring_rules.json'))
     print('ztf stats', st); print('examples', ex)
 
 
