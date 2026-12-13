@@ -117,7 +117,7 @@ The code is released under the MIT Licence. The datasets are subject to the term
 
 ## PulseVessel: handheld fundus video
 
-The video code in this repository implements PulseVessel, described in the manuscript "Sequential Monte Carlo Frame Alignment for Uncertainty-Weighted Retinal Vessel Mapping and Exploratory Pulsation Analysis in Handheld Fundus Videos" (V. Vanitha, submitted to Medical Image Analysis). The version used for the manuscript is the tag [`pulsevessel-v1.0`](https://github.com/vanithamagesh/DCG-Net/tree/pulsevessel-v1.0) on the `pulsevessel` branch. PulseVessel-Net in the manuscript is the network in `dcgnet/model.py` with spatial dropout (`p_drop=0.1`) kept active at test time, fine-tuned on the RVD training keyframes; the network above is otherwise unchanged.
+The video code in this repository implements PulseVessel, described in the manuscript "Sequential Monte Carlo Frame Alignment for Uncertainty-Weighted Retinal Vessel Mapping and Exploratory Pulsation Analysis in Handheld Fundus Videos" (V. Vanitha, submitted to Medical Image Analysis). The version used for the manuscript is on the [`pulsevessel`](https://github.com/vanithamagesh/DCG-Net/tree/pulsevessel) branch. PulseVessel-Net in the manuscript is the network in `dcgnet/model.py` with spatial dropout (`p_drop=0.1`) kept active at test time, fine-tuned on the RVD training keyframes; the network above is otherwise unchanged.
 
 ### Contents
 
