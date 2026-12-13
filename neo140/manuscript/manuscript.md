@@ -1,0 +1,495 @@
+---
+title: "NEO-140: probabilistic sizing of near-Earth asteroids from orbits and heterogeneous colour measurements with a physics-constrained set transformer"
+author: "[Author names and affiliations to be completed by the authors]"
+date: "Draft manuscript"
+---
+
+# Abstract
+
+Surveys for near-Earth objects (NEOs) aim to find those larger than 140 m. Most NEOs have no thermal-infrared measurement, so their sizes are estimated from absolute magnitude H with an assumed albedo, typically 0.14, which is unreliable near the threshold. We ask how much orbits and optical colours reduce diameter uncertainty relative to that conversion, and whether the reduction changes the 140 m decision. NEO-140 encodes any number of colour measurements from any survey with a set transformer, combines the resulting albedo evidence analytically with an orbit-conditioned albedo prior, and converts albedo to diameter through the H–albedo–diameter relation with learned absolute-magnitude noise. It was pretrained on 147,157 non-NEO asteroids, fine-tuned on 1,245 NEOs with NEOWISE diameters and tested on 882 NEOs with diameters from other instruments, mostly Spitzer. Same-night g−r colours from Zwicky Transient Facility detections add colours for 197 test objects. Relative to a fixed albedo, NEO-140 improves the log-likelihood of the infrared diameter by 0.173 nats per object (95% interval 0.130–0.226) and reduces log-diameter error from 0.237 to 0.212 dex. Relative to gradient boosting on averaged colours the gain is 0.099 (0.047–0.149). The multimodal output and the absolute-magnitude noise term carry most of the benefit between 70 and 280 m. Raw ZTF detections degraded performance there, while same-night colours did not. Recall and AUC for the 140 m decision did not differ from the fixed-albedo rule. Colours improve the diameter distribution, but too few objects near 140 m have colours to change classification.
+
+**Keywords:** near-Earth objects; asteroid albedo; diameter estimation; planetary defence; set transformer; probabilistic regression; Zwicky Transient Facility; calibration
+
+# 1 Introduction
+
+Planetary-defence programmes measure survey completeness in terms of size rather than brightness. In the United States the survey goal set by Congress in 2005 is to catalogue 90% of NEOs larger than 140 m [VERIFY: George E. Brown, Jr. Near-Earth Object Survey Act]. Programmes such as the NEO Surveyor mission and the Vera C. Rubin Observatory Legacy Survey of Space and Time (LSST) are planned and judged against this threshold [VERIFY: Mainzer et al. 2023; Ivezić et al. 2019]. Yet a telescope observing in reflected light measures brightness, not size. An optical survey reports the absolute magnitude H, which depends on both diameter D and geometric albedo p:
+
+$$D = \frac{1329\ \mathrm{km}}{\sqrt{p}}\,10^{-H/5}. \qquad (1)$$
+
+When thermal-infrared photometry is available, diameter and albedo can be fitted jointly with a thermal model. NEOWISE and the Spitzer Space Telescope have done this for several thousand NEOs [VERIFY: Mainzer et al. 2011; Masiero et al. 2017; Trilling et al. 2010; Trilling et al. 2016]. Spitzer's IRAC camera alone observed 2,175 NEOs during the warm mission (Hora et al. 2025). Most known NEOs, and most of those discovered near 140 m, still have only optical data. For these objects, diameters are routinely obtained from Eq. (1) with an assumed albedo. The mean albedo inferred from a debiased NEO population model is 0.147 (Morbidelli et al. 2020), and 0.14 is the conventional choice.
+
+At 140 m a fixed albedo produces errors large enough to matter. NEO albedos span roughly 0.02 to above 0.5. A factor of ten in albedo corresponds to a factor of 3.2 in diameter at fixed H. Absolute magnitudes of small NEOs are also uncertain by tenths of a magnitude, because they come from few observations at large phase angles. An error of 0.3 mag in H changes the inferred diameter by 15%. The object 2000 WP19 shows how these effects combine. Its catalogued H of 22.93 corresponds to 92 m at albedo 0.14, and an earlier value of 22.70 to 102 m. Spitzer measured 176 m, which implies an albedo near 0.04. A fixed-albedo survey estimate would place this object well below 140 m when it is above it.
+
+Optical colours carry information about albedo because they track composition. C-complex asteroids are spectrally neutral and dark, while S-complex asteroids are redder and brighter. Moeyens, Myhrvold and Ivezić (2020) showed that Sloan Digital Sky Survey (SDSS) colours, combined with WISE-based albedos, can estimate main-belt asteroid sizes to about 17% relative to WISE (as summarised by Ivezić and Ivezić 2020). Ivezić and Ivezić (2020) extended this with data-driven models and predicted about 15% precision for LSST. Murray (2023) showed that main-belt albedos are predictable from proper orbital elements alone. These results suggest that colours and orbits together should narrow the albedo distribution of an NEO and so the distribution of its diameter.
+
+Three features of the NEO problem make that transfer harder than it first appears. First, colour data for small NEOs are sparse and heterogeneous. An object may have one SDSS colour, a few spectrophotometric points from a dedicated programme, survey photometry in another system, or nothing. Averaging colours into a fixed feature vector discards the measurement errors and the survey identity that determine how far each value can be trusted. Second, the relation from colour to albedo is not one-to-one: X-complex colours are shared by dark P-types and bright E-types. A model that outputs a single Gaussian albedo cannot represent this ambiguity. Third, near 140 m the uncertainty in H is comparable to the albedo uncertainty, and the infrared diameters used as ground truth carry uncertainties of 10–20%. A model trained with exact labels and exact H will understate its uncertainty precisely where the decision is made.
+
+This study addresses one research question: **how much do orbits and heterogeneous optical colour measurements reduce the uncertainty of NEO diameters relative to a fixed-albedo conversion, and does that reduction change the decision whether an object exceeds 140 m?** We pursue two connected objectives. The first is to build a model that converts any set of colour measurements into a calibrated diameter distribution while keeping the physics of Eq. (1) explicit, and to test which of its components matter. The second is to test whether ZTF photometry, used either as raw detections or as same-night g−r colours, extends this evidence to the small NEOs where catalogue colours are rare.
+
+We make the following contribution. NEO-140 combines four elements. A set transformer reads individual colour measurements with their errors, phase angles, colour indices and survey identifiers. An orbit-conditioned mixture prior over log albedo is combined with a colour-conditioned mixture term by an analytic Gaussian product. A physics layer applies Eq. (1) to each mixture component and adds a learned systematic term for absolute-magnitude noise. Training maximises an errors-in-variables likelihood of the infrared diameter. We pretrain on main-belt and other non-NEO asteroids, fine-tune on NEOWISE NEOs, and test on NEOs with diameters from other instruments, mostly Spitzer. Instrument and population therefore both change between training and test. We report probabilistic accuracy, the 140 m decision and calibration separately, with bootstrap intervals and controlled ablations. The model improves the predictive distribution of diameter relative to every baseline we tested. It does not improve the ranking of objects around 140 m. We show that the limiting factor is the scarcity of colours for objects near that size.
+
+# 2 Related work
+
+**Albedo from thermal infrared.** Thermal models such as the near-Earth asteroid thermal model fit diameter and albedo from infrared fluxes and H [VERIFY: Harris 1998]. NEOWISE provides the largest homogeneous set of NEO diameters and albedos [VERIFY: Mainzer et al. 2011; Masiero et al. 2017; Nugent et al. 2015]. The ExploreNEOs and NEOSurvey programmes on warm Spitzer provide a complementary sample that extends to fainter targets (Trilling et al. 2010, 2016). NEOSurvey reported 80 NEOs in its first paper and was designed as a flux-limited survey of 597 targets, most too faint for NEOWISE (Trilling et al. 2016). Gustafsson et al. (2019) analysed 1,505 Spitzer-observed NEOs. They found that about 8% have nominal albedos above 0.5 and attributed part of this tail to light-curve variability and inaccurate H. Hora et al. (2018) showed that diameters and albedos derived at light-curve maxima and minima agree with the published values. These results define what we use as ground truth and indicate its error budget. Spitzer diameters derived from 4.5 µm fluxes alone carry uncertainties of roughly 20% [VERIFY] and depend on H. We therefore treat infrared diameters as noisy labels rather than exact values.
+
+**Population albedo models.** Debiased NEO population models provide an albedo distribution conditioned on orbit (Morbidelli et al. 2020; [VERIFY: Nesvorný et al. 2024, NEOMOD]). Morbidelli et al. (2020) found a mean albedo of 0.147, no significant size dependence of the albedo distribution, and evidence that dark NEOs are preferentially disrupted at small perihelion distances. Population models describe the ensemble and are not designed to estimate individual objects. Murray (2023) trained neural-network ensembles to predict NEOWISE albedos of main-belt asteroids from proper elements and found significant correlations with position in the belt and with families. NEOs lack proper elements and have been transported from several source regions, so orbital information should constrain their albedos less than it constrains main-belt albedos. The orbit-only configuration of our model is the NEO analogue of these approaches. It serves as the reference for measuring what colours add.
+
+**Albedo from colours.** The correlation between SDSS colours and albedo has been used to estimate sizes from optical data alone. Moeyens, Myhrvold and Ivezić (2020) reported about 17% size precision relative to WISE for main-belt asteroids [VERIFY: publication details], and Ivezić and Ivezić (2020) predicted about 15% for LSST. These studies used averaged catalogue colours of comparatively bright main-belt objects, with labels from the same survey (WISE) that defines the comparison. Our averaged-colour gradient-boosting baseline follows this design and applies it to NEOs. Tang et al. (2025) used transformer networks for taxonomy and albedo estimation from reflectance spectra. Their input is a complete spectrum of a single object. Ours is a sparse, variable set of broadband measurements from many surveys. To our knowledge, no previous study has combined individual colour measurements from multiple surveys, with their errors and survey identities, in a single probabilistic model of NEO diameter evaluated against an independent infrared instrument. The authors should confirm this claim against the most recent literature before submission.
+
+**Sets and mixture outputs in machine learning.** Set-based networks process inputs of variable size without assuming an order [VERIFY: Zaheer et al. 2017; Lee et al. 2019]. Attention-based pooling of a learned seed vector over the set elements is the mechanism of the Set Transformer [VERIFY: Lee et al. 2019]. Mixture density networks output a Gaussian mixture and so can represent multimodal conditional distributions [VERIFY: Bishop 1994]. We inherit both components unchanged. What we add is their arrangement. The orbit prior and the colour term are separate mixtures combined by an exact Gaussian product, so the contribution of colour can be switched off and measured, and an object without colours returns the prior exactly. The diameter is never a free output; it is a deterministic transform of the albedo mixture through Eq. (1).
+
+**Errors in inputs and labels.** Errors-in-variables likelihoods add the label variance to the predictive variance when scoring a probabilistic prediction. They are standard in astronomical regression but rarely used in learned asteroid-property models. Proper scoring rules such as the logarithmic score assess calibration and sharpness together [VERIFY: Gneiting and Raftery 2007]. We use the log score as the training objective and the primary metric. Because a planetary-defence user acts on a threshold, we also report decision metrics and reliability.
+
+**ZTF photometry of asteroids.** ZTF observes the northern sky in g and r [VERIFY: Bellm et al. 2019]. The Fink broker associates its alerts with known solar-system objects and publishes phase-curve fits per band [VERIFY: Möller et al. 2021; Carry et al. 2024]. Colours from phase-curve fits depend on how well each band's curve is sampled. For NEOs observed during a single apparition at changing geometry, rotation and phase effects can dominate. We test both raw detections and a simpler product: g−r colours from g and r exposures of the same object taken within 72 minutes.
+
+# 3 Data
+
+## 3.1 Sources and label definitions
+
+Table 1 summarises the data. Orbital elements, absolute magnitudes, infrared diameters and albedos, and all catalogued colour measurements were taken from the SsODNet best-values table (ssoBFT) [VERIFY: Berthier et al. 2023]. For each asteroid it lists H with its uncertainty and orbital elements. It also lists a selected diameter and albedo with their sources and uncertainties, and every colour measurement with its colour index, value, error, facility, photometric system and technique. NEOs with NEOWISE diameters were identified through the JPL Small-Body Database query interface. For 10 of 10 objects checked against the NEOWISE PDS v2.0 archive, the JPL diameters equal the archived values. For these NEOs the NEOWISE diameter is the label. For all other NEOs the label is the SsODNet selected diameter, which for most objects comes from warm Spitzer programmes (ExploreNEOs and NEOSurvey) and for some from radar or other sources.
+
+Each label has an uncertainty $\sigma_y$ in $y = \log_{10} D$. We take the reported fractional diameter error, impose a floor of 10%, and convert it with $\sigma_y = (\delta D / D)/\ln 10$. Where H has no reported uncertainty we assume 0.3 mag, and we impose a floor of 0.05 mag.
+
+**Table 1.** Data used in this study. Diameters are medians of the infrared labels.
+
+| Set | Objects | Label source | Median D | Role |
+|---|---|---|---|---|
+| Pretraining | 147,157 | SsODNet selected diameter, mostly NEOWISE | 3.9 km | Learn colour, orbit and albedo relations for non-NEOs |
+| NEO training | 999 | NEOWISE (JPL / PDS v2.0) | 654 m | Fine-tuning |
+| NEO validation | 246 | NEOWISE (JPL / PDS v2.0) | 556 m | Early stopping, baseline scatter |
+| NEO test | 885 (882 evaluated) | Non-NEOWISE, mostly Spitzer | 520 m | All reported results |
+| ZTF detections (Fink) | 685 NEOs, 218 main-belt | 37,256 and 33,632 detections | — | Raw ZTF input; same-night colours |
+| ZTF same-night g−r | 746 objects | 10,966 g–r pairs | — | 274 training, 57 validation, 197 test NEOs; 218 main-belt |
+
+## 3.2 Splits and label validation
+
+Non-NEO asteroids form the pretraining set. NEOs with a NEOWISE diameter were assigned at random to training (80%) and validation (20%). NEOs whose diameter comes from any other source form the test set. The split therefore separates NEOs by the instrument that measured them, not at random. The model is tuned on NEOWISE diameters and evaluated on an independent instrument with different thermal modelling assumptions, so systematic differences between the two surveys count against the model. No object appears in more than one split, and the splits are identical in every dataset version used below.
+
+We checked the test labels in three ways. First, we cross-matched the test set against the NEOWISE PDS v2.0 tables, which were combined per object by inverse-variance weighting. Three test objects also have NEOWISE diameters and were excluded, which leaves 882 evaluated objects. Second, we parsed the published Spitzer tables of Trilling et al. (2010) and Trilling et al. (2016). For the 68 test objects that appear in these tables, the test label equals the published diameter, with a ratio of 1.000. These 68 objects form the "Spitzer-verified" subset. Third, we confirmed that JPL diameters for the training NEOs match the NEOWISE archive, as noted above. The remaining 814 test labels were not individually verified against primary tables. The machine-readable tables of NEOSurvey and the full Spitzer flux catalogue (Hora et al. 2025) would allow this.
+
+Of the 882 evaluated test objects, 76 are smaller than 140 m. The window from 70 to 280 m, a factor of two either side of the threshold (bounds inclusive), contains 178 objects, of which 130 are larger than 140 m. We use this window throughout as the decision-relevant subset.
+
+## 3.3 Colour measurements
+
+Each colour measurement becomes a token with three numerical features and four categorical identifiers. The numerical features are the standardised colour value, the base-10 logarithm of its error, and the phase angle divided by 30°. The identifiers are colour index, facility, photometric system and technique. Values are standardised per colour index by the median and a clipped standard deviation computed on the pretraining and NEO training sets. Categories that occur fewer than 20 times among training objects are merged into an "other" class. This leaves 35 colour indices, 38 facilities, 6 photometric systems and 7 techniques. Each object carries up to 16 catalogue colours, and up to 48 tokens when ZTF inputs are included.
+
+Catalogue colours are concentrated on large objects. Figure 2b shows that the fraction of labelled NEOs with any colour measurement is about 10% in the smallest diameter bin (below about 50 m) and about 80% in the largest (above about 5 km). In the bins either side of 140 m it is 18–30% for catalogue colours and 20–34% when ZTF pair colours are included. Before modelling, a feasibility cross-match found 2,152 NEOs with infrared or radar diameters. Of the 172 between 100 and 200 m, only 22 had survey colours, with a median colour error of 0.20 mag. Among the 5,934 known NEOs with H between 21.5 and 23, the magnitudes most relevant to 140 m, only 114 had survey colours. Scarce colours near the threshold, rather than the network, are the main constraint on what this study could show.
+
+![**Figure 2.** Labelled NEOs and colour coverage. (a) Infrared diameters of the NEOWISE training and validation NEOs (blue) and of the test NEOs with non-NEOWISE diameters (orange); the dashed line marks 140 m. (b) Fraction of labelled NEOs with at least one catalogue colour (grey) and with a catalogue colour or a ZTF same-night g−r colour (green), in logarithmic diameter bins; numbers give the NEOs per bin.](figures/fig2_data.png)
+
+## 3.4 ZTF photometry
+
+We retrieved ZTF detections of solar-system objects from the Fink broker for every NEO in the training, validation and test sets with a known association, and for a sample of main-belt asteroids for pretraining. This gave 37,256 detections of 685 NEOs and 33,632 detections of 218 main-belt asteroids. Each detection has a time, filter, PSF magnitude and error, together with ephemeris quantities. From these we computed reduced magnitudes and phase angles. We also retrieved Fink's sHG1G2 phase-curve fits (192,586 objects), which give H separately in g and r.
+
+In the first ZTF experiment we added three kinds of tokens. These were the phase-curve fit parameters, the difference $H_g - H_r$, and up to 26 individual detections per object with reduced magnitude, error and phase angle. In the second experiment we replaced all of these with a single same-night colour, constructed as follows.
+
+1. Each g detection was paired with the nearest r detection of the same object taken within 0.05 days (72 minutes). Over this interval the change in geometry is negligible and rotation contributes scatter rather than bias.
+2. A phase-reddening slope was fitted across all pairs after removing per-object means; it was 0.47 mmag per degree. Each pair colour was corrected to zero phase.
+3. For each object we took the inverse-variance-weighted median of pair colours. Its uncertainty was the largest of the robust standard error (MAD/√n), the photometric error and 0.02 mag.
+4. ZTF colours were mapped to the SDSS g−r scale with a linear relation fitted to the 31 objects whose SDSS g−r error is below 0.05 mag and whose ZTF pair error is below 0.03 mag: $(g-r)_{\mathrm{SDSS}} = 0.141 + 0.766\,(g-r)_{\mathrm{ZTF}}$, with 0.06 mag scatter.
+
+The result is a g−r colour for 746 objects from 10,966 pairs, with a median of 10 pairs per object, a median uncertainty of 0.042 mag and a median phase angle of 26°. The colour enters the model as an ordinary g−r token on the SDSS scale with its own facility and technique labels.
+
+Two checks indicate that the pair colour measures composition (Figure 3). For the 54 objects with precise colours in both surveys, the ZTF pair colour correlates with SDSS g−r (r = 0.73). For the 260 objects with an infrared albedo and a precise pair colour, the colour separates C-complex from S-complex taxonomies and correlates with log albedo (r = 0.68). Fink's $H_g - H_r$, by contrast, is uncorrelated with the pair colour (r = 0.03). Because the two quantities should agree for well-sampled phase curves, this indicates that the band-by-band fits are not yet reliable for these NEOs.
+
+![**Figure 3.** ZTF same-night g−r colours. (a) Pair colour at zero phase against SDSS g−r for the 54 objects with precise values in both (error bars are 1σ); the line is the calibration fitted on the 31 most precise objects. (b) Infrared albedo against the calibrated pair colour for 260 objects with precise colours, coloured by taxonomic complex from SsODNet; grey points have no taxonomy.](figures/fig3_ztf_colours.png)
+
+# 4 Method
+
+## 4.1 Problem setting
+
+For asteroid $i$ we observe an orbit vector $\mathbf{o}_i$, an absolute magnitude $H_i$ with uncertainty $\sigma_{H,i}^{\mathrm{rep}}$, and a set of $n_i \ge 0$ colour tokens $\mathcal{C}_i = \{\mathbf{c}_{ij}\}_{j=1}^{n_i}$. The target is $y_i = \log_{10} D_i$ from an infrared measurement with uncertainty $\sigma_{y,i}$. The model outputs a predictive density $q(y \mid \mathbf{o}_i, H_i, \mathcal{C}_i)$ for the true log diameter and the probability $P_i = \Pr(D_i > 140\ \mathrm{m})$. Taking logarithms of Eq. (1) gives the identity that the physics layer enforces:
+
+$$y = \log_{10}(1.329\times10^{6}\ \mathrm{m}) - \tfrac{1}{2}\,\ell - H/5, \qquad \ell = \log_{10} p. \qquad (2)$$
+
+Learning is restricted to a distribution over $\ell$. Diameter, its uncertainty and the 140 m probability follow from Eq. (2). Figure 1 shows the architecture.
+
+![**Figure 1.** NEO-140 architecture. Orbit features produce a K = 3 Gaussian-mixture prior over log albedo. A set transformer encodes any number of colour tokens and, with the orbit context, produces an M = 2 mixture term. Their analytic product (K × M components) is mapped to log diameter by Eq. (2), with absolute-magnitude noise added. Objects without colours receive the prior unchanged.](figures/fig1_architecture.png)
+
+## 4.2 Orbit prior
+
+The orbit vector has 18 features: $\log_{10} a$, $e$, $\sin i$, $\log_{10} q$, the Tisserand parameter with respect to Jupiter divided by 3, $(H-15)/4$, and a one-hot encoding of 12 dynamical classes (NEO, Mars-crosser, Hungaria, Phocaea, inner, middle and outer main belt, Hilda, Cybele, Trojan, trans-Neptunian and Centaur). A two-layer perceptron with width $d = 64$ maps it to a context vector $\mathbf{h}^{o}_i$, and a linear head maps the context to a $K$-component Gaussian mixture over log albedo:
+
+$$\pi(\ell \mid \mathbf{o}_i) = \sum_{k=1}^{K} \alpha_{ik}\,\mathcal{N}\!\left(\ell;\ m_{ik},\ s_{ik}^{2}\right). \qquad (3)$$
+
+Weights come from a softmax, and standard deviations from a softplus with a floor of 0.02 dex. We use $K = 3$. The component means are initialised at −1.3, −0.6 and −0.3, corresponding to albedos 0.05, 0.25 and 0.50. The prior includes H through the orbit vector because the albedo distribution of a magnitude-limited sample depends on H.
+
+## 4.3 Colour encoder
+
+Token $j$ of object $i$ is embedded as
+
+$$\mathbf{e}_{ij} = \mathbf{W}\,[z_{ij},\ \log_{10}\sigma_{ij},\ \phi_{ij}/30^{\circ}]^{\top} + \mathbf{E}^{\mathrm{idx}}[\kappa_{ij}] + \mathbf{E}^{\mathrm{fac}}[f_{ij}] + \mathbf{E}^{\mathrm{sys}}[s_{ij}] + \mathbf{E}^{\mathrm{tech}}[t_{ij}], \qquad (4)$$
+
+Here $z$ is the standardised value, $\sigma$ the reported error, $\phi$ the phase angle, and $\kappa, f, s, t$ the colour index, facility, photometric system and technique. Each $\mathbf{E}$ is a learned embedding table. Adding embeddings instead of concatenating them lets the model learn a per-survey offset in the same space as the value. Calibration between surveys can therefore be absorbed without hand-built transformations.
+
+Two pre-norm transformer encoder layers with four heads, a feed-forward width of $2d$ and GELU activations let tokens attend to one another. This allows the model, for example, to down-weight an imprecise value that conflicts with a precise one. The set is pooled by multi-head attention from a learned seed vector:
+
+$$\mathbf{h}^{c}_i = \mathrm{LayerNorm}\!\left(\sum_{j} a_{ij}\,\mathbf{V}\mathbf{u}_{ij}\right), \qquad a_{ij} = \operatorname{softmax}_j\!\left(\frac{(\mathbf{Q}\mathbf{s})^{\top}\mathbf{K}\mathbf{u}_{ij}}{\sqrt{d}}\right), \qquad (5)$$
+
+Here $\mathbf{u}_{ij}$ are the encoded tokens and $\mathbf{s}$ is the seed. Padding is masked. The encoding does not depend on token order and accepts any number of tokens.
+
+## 4.4 Colour term and analytic update
+
+The pooled colour vector is concatenated with the orbit context. A one-layer perceptron and a linear head map them to an $M$-component mixture over $\ell$:
+
+$$\lambda(\ell \mid \mathcal{C}_i, \mathbf{o}_i) = \sum_{m=1}^{M} \beta_{im}\,\mathcal{N}\!\left(\ell;\ n_{im},\ t_{im}^{2}\right). \qquad (6)$$
+
+We use $M = 2$, with means initialised at albedos 0.06 and 0.32 and a standard-deviation floor of 0.03 dex. Two components let the model represent the dark-or-bright ambiguity of X-complex colours. The albedo posterior is the normalised product of Eqs. (3) and (6). Gaussian products are closed, so this posterior is again a mixture, with $K \times M$ components:
+
+$$w_{ikm} \propto \alpha_{ik}\,\beta_{im}\,\mathcal{N}\!\left(m_{ik};\ n_{im},\ s_{ik}^{2}+t_{im}^{2}\right), \qquad (7a)$$
+
+$$v_{ikm} = \left(s_{ik}^{-2}+t_{im}^{-2}\right)^{-1}, \qquad \mu_{ikm} = v_{ikm}\left(\frac{m_{ik}}{s_{ik}^{2}}+\frac{n_{im}}{t_{im}^{2}}\right). \qquad (7b)$$
+
+The weights are normalised in log space. For an object without colours the update is skipped, and the posterior equals the prior in Eq. (3). The difference between the posterior and the prior thus measures what colour contributes for each object.
+
+The colour term receives the orbit context. Eq. (6) is therefore a learned evidence term that may itself depend on the orbit, not a likelihood in the strict sense. The factorisation fixes the structure of the computation but does not force the colour term to ignore orbital information. We use "likelihood" for this term as shorthand and return to the point in Section 7.
+
+## 4.5 Physics layer with absolute-magnitude noise
+
+Each albedo component is mapped to a log-diameter component through Eq. (2). Its variance combines the albedo variance with the absolute-magnitude variance:
+
+$$\mu^{D}_{ikm} = \log_{10}(1.329\times10^{6}) - \tfrac{1}{2}\mu_{ikm} - H_i/5, \qquad (8a)$$
+
+$$\left(\sigma^{D}_{ikm}\right)^{2} = \tfrac{1}{4}v_{ikm} + \tfrac{1}{25}\left[\left(\sigma_{H,i}^{\mathrm{rep}}\right)^{2} + s_{\mathrm{sys},g(i)}^{2}\right]. \qquad (8b)$$
+
+Here $s_{\mathrm{sys},g}$ is a learned systematic H error for group $g$, either NEO or non-NEO, initialised at 0.15 mag. Reported H uncertainties for small NEOs are often too small, or replaced by a default value, so the extra term lets the training data determine how much additional H noise is present. The predictive density for the true log diameter is
+
+$$q(y \mid \cdot) = \sum_{k,m} w_{ikm}\,\mathcal{N}\!\left(y;\ \mu^{D}_{ikm},\ (\sigma^{D}_{ikm})^{2}\right), \qquad (9)$$
+
+and the probability of exceeding 140 m is
+
+$$P_i = \sum_{k,m} w_{ikm}\,\Phi\!\left(\frac{\mu^{D}_{ikm} - \log_{10}140}{\sigma^{D}_{ikm}}\right). \qquad (10)$$
+
+## 4.6 Errors-in-variables training objective
+
+The infrared label $\tilde y_i$ is a noisy measurement of $y_i$ with standard deviation $\sigma_{y,i}$. Convolving Eq. (9) with the label noise gives the training loss:
+
+$$\mathcal{L}_i = -\log \sum_{k,m} w_{ikm}\,\mathcal{N}\!\left(\tilde y_i;\ \mu^{D}_{ikm},\ (\sigma^{D}_{ikm})^{2} + \sigma_{y,i}^{2}\right). \qquad (11)$$
+
+Without the label term, the model would be pushed to widen its predictive distribution to cover label noise, and its stated uncertainty for the true diameter would be too large. With the label term, $q$ describes the true diameter, while the loss scores the model against what was actually measured. We report the same quantity, averaged over objects, as the test negative log-likelihood (NLL) in nats per object of $\log_{10} D$. Lower values are better, and a density in dex units can produce negative values.
+
+## 4.7 Training
+
+Training has two stages (Algorithm 1). In pretraining, all parameters are trained on 147,157 non-NEO asteroids for six epochs. We use AdamW with learning rate $2\times10^{-3}$, weight decay $10^{-4}$, batch size 512, cosine learning-rate decay and gradient clipping at norm 5. A random subset of the pretraining set is held out to select the best epoch. In fine-tuning, all parameters are trained on the 999 NEO training objects with learning rate $5\times10^{-4}$ and batch size 128 for up to 80 epochs. Training stops when the validation NLL on the 246 NEO validation objects has not improved for 10 epochs, and the best validation checkpoint is kept. Dropout is 0.1 throughout. The model has 112,465 parameters. Each configuration is trained with three random seeds. Predictions are combined by averaging the three mixtures with equal weights, which gives a mixture of $3KM$ components.
+
+```
+Algorithm 1  NEO-140 training and prediction
+Input: pretraining set P (non-NEOs), NEO training set T, NEO validation set V
+for seed in {0, 1, 2}:
+    initialise θ (orbit MLP, prior head, colour encoder, colour head, s_sys)
+    PRETRAIN: for 6 epochs over P: minimise mean L_i (Eq. 11) with AdamW, lr 2e-3
+    FINE-TUNE: for up to 80 epochs over T: minimise mean L_i, lr 5e-4
+               evaluate mean L_i on V; keep best; stop after 10 epochs without improvement
+    store θ_seed
+Predict for object i:
+    prior   (α, m, s)   ← PriorHead(OrbitMLP(o_i))                       Eq. 3
+    if n_i > 0:
+        h_c             ← AttentionPool(Transformer(Embed(C_i)))         Eqs. 4–5
+        (β, n, t)       ← ColourHead([h_c, OrbitMLP(o_i)])               Eq. 6
+        (w, μ, v)       ← GaussianProduct(prior, colour term)            Eq. 7
+    else: (w, μ, v) ← prior
+    (μ^D, σ^D)          ← PhysicsLayer(μ, v, H_i, σ_H,i, s_sys)          Eq. 8
+    average mixtures over seeds; return q(y) (Eq. 9) and P_i (Eq. 10)
+```
+
+# 5 Experimental design
+
+## 5.1 Model configurations
+
+We trained seven configurations, three seeds each, on the same splits.
+
+- **NEO-140, catalogue colours** (the full model of the first round, also retrained as "catalogue-only" for the ZTF comparisons). Catalogue colour tokens only.
+- **Orbit prior only.** The colour encoder and update are removed, so the prediction is Eq. (3) passed through Eq. (8).
+- **Single Gaussian.** $K = M = 1$.
+- **No H-noise term.** $s_{\mathrm{sys}}$ fixed at zero, so only the reported H error enters Eq. (8).
+- **No pretraining.** Fine-tuning from random initialisation.
+- **NEO-140 + raw ZTF.** Catalogue colours plus Fink phase-curve parameters, $H_g - H_r$ and up to 26 individual ZTF detections.
+- **NEO-140 + ZTF pair colour.** Catalogue colours plus the same-night g−r token.
+
+The first five use the round-one dataset. The ZTF configurations use datasets built with the same splits, the same catalogue tokens and the same seeds, so differences between them isolate the ZTF input. Each ablation removes exactly one component. The single-Gaussian ablation changes both the prior and the colour term together, and we attribute its effect to the mixture output as a whole.
+
+## 5.2 Baselines
+
+- **Fixed albedo 0.14.** Eq. (2) with $p = 0.14$. The predictive distribution is Gaussian, with standard deviation equal to the scatter of the residuals on the NEO training set.
+- **Population mixture.** A three-component Gaussian mixture fitted to the implied log albedos of the NEO training set, applied to every object through Eq. (2). It represents a population albedo distribution that ignores the individual orbit and colours.
+- **Averaged colours with gradient boosting.** Following the averaged-colour approach of Moeyens et al. (2020) and Ivezić and Ivezić (2020), this baseline averages each object's standardised colours per index for the eight most common indices. A histogram gradient-boosting regressor (400 iterations, learning rate 0.05) predicts log albedo from these averages and the 18 orbit features. It is trained on 60,000 pretraining objects and the NEO training set, with NEO examples up-weighted twenty-fold. Its predictive distribution is Gaussian, with scatter equal to the residual standard deviation on the NEO validation set.
+
+All baselines use the same H values, splits and labels as NEO-140.
+
+## 5.3 Metrics
+
+We report four groups of metrics.
+
+1. **Probabilistic accuracy:** the test NLL of Eq. (11).
+2. **Point accuracy:** the root-mean-square error of the predictive mean of $\log_{10} D$ (in dex) and the median absolute fractional diameter error $|10^{\hat y - \tilde y} - 1|$.
+3. **The 140 m decision:** the area under the ROC curve (AUC) and recall at a 10% false-positive rate. Hard labels are $\tilde D > 140$ m.
+4. **Calibration of $P_i$:** the Brier score and the expected calibration error (ECE, ten equal-width bins), both computed against soft labels $\Phi((\tilde y - \log_{10} 140)/\sigma_y)$. Soft labels avoid penalising a model for disagreeing with a label that is itself uncertain near the threshold.
+
+Results are given for the whole test set (882 objects) and for subsets: the 70–280 m window (178), objects with any colour photometry (417 for the pair-colour dataset, 336 for catalogue colours only), objects with a ZTF pair colour (197), window objects with a pair colour (17), and the Spitzer-verified objects (68).
+
+## 5.4 Uncertainty of comparisons
+
+Model differences are evaluated with a paired bootstrap over test objects (500 resamples). We report the median difference and the 2.5th and 97.5th percentiles. For NLL we report the reference model's improvement, the NLL of the comparison minus the NLL of the reference, so positive values favour the reference. A comparison is called significant when the 95% interval excludes zero. The bootstrap covers sampling of test objects but not training randomness. We therefore also report single-seed NLLs to show the variation between seeds.
+
+## 5.5 Computation
+
+All experiments ran on CPUs in a cloud container. A pretraining epoch over 147,157 objects took about 47 s with four threads, and about 117 s with two threads when 48 tokens were allowed per object. Training five configurations with three seeds each took about 1–1.5 hours on four cores. Inference is a single forward pass and takes well under a millisecond per object. Retrieving the Fink ZTF data required batched queries with retries, because large requests timed out at the gateway.
+
+# 6 Results
+
+## 6.1 Does NEO-140 improve the diameter distribution relative to the baselines?
+
+Table 2 gives the results for the whole test set and for the 70–280 m window. On the whole test set, NEO-140 with ZTF pair colours reaches an NLL of −0.193, compared with −0.022 for the fixed albedo of 0.14. The paired improvement is 0.173 nats per object, with a 95% interval of 0.130 to 0.226 (Table 4). The improvement over the population mixture is 0.135 (0.089 to 0.191). Over the averaged-colour gradient-boosting baseline it is 0.099 (0.047 to 0.149), and over the orbit-only configuration 0.039 (0.016 to 0.064). Every one of these intervals excludes zero.
+
+Point accuracy improves less than probabilistic accuracy. The RMSE of log diameter falls from 0.237 dex with a fixed albedo to 0.212 dex. The median fractional diameter error falls from 38% to 35%. The averaged-colour baseline reaches a lower median fractional error (33%) at a similar RMSE (0.214 dex) but a much worse NLL (−0.094). Its predictive distribution has a single width for every object, so it cannot express that some objects are well constrained and others are not. Most of NEO-140's advantage lies in the shape and width of each predictive distribution, not in the position of its centre.
+
+Figure 4 shows the predicted against the infrared diameters. With a fixed albedo, objects with colours (blue) lie mostly above the diagonal, and objects without colours (grey) mostly below. Colours are measured preferentially for bright, high-albedo objects, so a single albedo overestimates their size and underestimates the rest. NEO-140 removes most of this split. The largest remaining underestimates are objects without colours, which by Eq. (1) must be much darker than the orbit prior expects or have erroneous H values.
+
+**Table 2.** Test-set performance. NLL is the negative log-likelihood of the infrared log diameter in nats per object (lower is better); RMSE is in dex; MFE is the median absolute fractional diameter error; recall is at a 10% false-positive rate for D > 140 m; Brier score and ECE are computed against soft labels. All NEO-140 rows are three-seed ensembles.
+
+| Model | NLL | RMSE | MFE | AUC | Recall | Brier | ECE |
+|---|---|---|---|---|---|---|---|
+| *All test NEOs (n = 882)* | | | | | | | |
+| Fixed albedo 0.14 | −0.022 | 0.237 | 38% | 0.979 | 0.935 | 0.025 | 0.024 |
+| Population mixture | −0.056 | 0.236 | 43% | 0.979 | 0.935 | 0.023 | 0.025 |
+| Averaged colours + GBM | −0.094 | 0.214 | 33% | 0.980 | 0.944 | 0.021 | 0.016 |
+| Orbit prior only | −0.154 | 0.217 | 40% | 0.980 | 0.940 | 0.021 | 0.027 |
+| NEO-140, catalogue colours | −0.185 | 0.213 | 35% | 0.980 | 0.934 | 0.020 | 0.021 |
+| NEO-140, + raw ZTF | −0.175 | 0.215 | 36% | 0.977 | 0.927 | 0.022 | 0.025 |
+| NEO-140, + ZTF pair colour | **−0.193** | **0.212** | 35% | 0.978 | 0.932 | **0.020** | 0.019 |
+| *70–280 m (n = 178)* | | | | | | | |
+| Fixed albedo 0.14 | −0.146 | 0.201 | 42% | 0.870 | **0.723** | 0.084 | **0.101** |
+| Population mixture | −0.174 | 0.216 | 49% | 0.870 | **0.723** | 0.083 | 0.117 |
+| Averaged colours + GBM | −0.085 | 0.217 | 45% | 0.875 | 0.685 | 0.079 | 0.104 |
+| Orbit prior only | −0.152 | 0.206 | 49% | 0.886 | 0.715 | 0.081 | 0.136 |
+| NEO-140, catalogue colours | **−0.188** | **0.193** | **38%** | **0.888** | 0.700 | **0.075** | 0.117 |
+| NEO-140, + raw ZTF | −0.120 | 0.209 | 43% | 0.879 | 0.685 | 0.085 | 0.143 |
+| NEO-140, + ZTF pair colour | −0.161 | 0.197 | 40% | 0.882 | 0.685 | 0.078 | 0.130 |
+
+![**Figure 4.** Predicted against infrared diameter for the 882 test NEOs. (a) Fixed albedo 0.14. (b) NEO-140 with ZTF pair colours (predictive mean of the three-seed ensemble). Blue points have at least one colour measurement, grey points none. Dashed lines mark 140 m; the solid line is equality.](figures/fig4_pred_vs_ir.png)
+
+## 6.2 Does the improvement change the 140 m decision?
+
+It does not. On the whole test set, the AUC is 0.978 for NEO-140 with pair colours and 0.979 for the fixed albedo. Recall at a 10% false-positive rate is 0.932 and 0.935. Neither paired difference is distinguishable from zero: −0.001 (−0.008 to 0.005) for AUC and −0.5 (−2.6 to 3.0) objects per hundred for recall (Table 4). These values are high because most test objects are far from 140 m, where any method classifies correctly. In the 70–280 m window the task is harder. The fixed albedo reaches an AUC of 0.870 and a recall of 0.723. The best NEO-140 configuration reaches an AUC of 0.888 and a recall of 0.700, and the configuration with pair colours 0.882 and 0.685. The recall difference relative to the fixed albedo is −2.4 per hundred (−9.3 to 9.2). The interval is wide enough to include a gain or a loss of about nine objects per hundred, so we can neither claim nor exclude a modest effect.
+
+The probabilistic gain in the window is also smaller and less certain than on the whole test set. NEO-140 with catalogue colours has the best window NLL (−0.188), which is 0.042 better than the fixed albedo. With pair colours the window NLL is −0.161, a non-significant gain of 0.019 (−0.066 to 0.087) over the fixed albedo, and slightly worse than with catalogue colours alone (−0.027, −0.062 to 0.011). In this window the population mixture (−0.174) performs about as well as the colour models. For an object near 140 m, the information in its colours, when it has any, is weak relative to the uncertainty contributed by albedo, H and the label itself.
+
+Figure 6 shows the reliability of $P_i$. Over the whole test set, both NEO-140 variants follow the diagonal more closely than the fixed albedo, which predicts too low a probability between 0.2 and 0.6. The ECE is 0.019 for pair colours and 0.024 for the fixed albedo. In the window all methods are miscalibrated. NEO-140 underestimates the probability of exceeding 140 m for objects it considers unlikely to exceed it (predicted 0.1, observed about 0.34) and overestimates it near 0.5 (observed about 0.34). Its window ECE (0.117–0.130) is no better than the fixed albedo's (0.101). With 178 objects spread over five bins the curves are noisy. They do not, however, support a claim that NEO-140 is better calibrated for the decision.
+
+![**Figure 6.** Reliability of the predicted probability that D > 140 m, against the mean soft label, in five equal-width bins of predicted probability; bins with fewer than five objects are omitted. (a) All 882 test NEOs. (b) The 178 test NEOs between 70 and 280 m. Dotted lines mark perfect calibration.](figures/fig6_reliability.png)
+
+## 6.3 What do colours add beyond the orbit?
+
+The orbit-only configuration isolates the orbit prior and the physics layer, so comparing it with the full model measures the contribution of colour. On the whole test set the full model with pair colours improves NLL by 0.039 (0.016 to 0.064) over orbit only. Most test objects have no colours and receive the same prediction from both, which dilutes the gain. For the 417 objects with any colour measurement the gain is 0.090 (0.055 to 0.129). It is also 0.090 (0.033 to 0.151) for the 197 objects with a pair colour, and 0.212 (0.106 to 0.310) for the 17 window objects with a pair colour (Table 3). Among objects with colours, RMSE falls from 0.188 to 0.171 dex and median fractional error from 38% to 29%. For the 17 window objects with a pair colour the gain is large, but its recall and AUC differences are exactly zero: the colour sharpened the diameter distribution without moving any of these objects across the decision boundary.
+
+The orbit prior on its own is also informative. Orbit only improves NLL by 0.132 over the fixed albedo on the whole test set (−0.154 against −0.022). Part of this gain comes from the learned H noise and from a mixture rather than a single Gaussian, and only part from the orbit. The ablations in Section 6.4 separate these effects.
+
+**Table 3.** Performance on subsets with colour photometry (pair-colour dataset). Columns as in Table 2.
+
+| Model | NLL | RMSE | MFE | AUC | Recall |
+|---|---|---|---|---|---|
+| *With any colour photometry (n = 417)* | | | | | |
+| Fixed albedo 0.14 | −0.175 | 0.193 | 35% | 0.989 | 0.960 |
+| Averaged colours + GBM | −0.234 | 0.179 | 29% | 0.988 | 0.965 |
+| Orbit prior only | −0.267 | 0.188 | 38% | 0.986 | 0.950 |
+| NEO-140, catalogue colours | −0.343 | 0.177 | 30% | 0.983 | 0.955 |
+| NEO-140, + ZTF pair colour | **−0.359** | **0.171** | **29%** | 0.983 | 0.962 |
+| *With a ZTF pair colour (n = 197)* | | | | | |
+| Fixed albedo 0.14 | −0.167 | 0.197 | 38% | 0.995 | 0.990 |
+| Averaged colours + GBM | −0.246 | 0.177 | 31% | 0.991 | 0.990 |
+| Orbit prior only | −0.280 | 0.186 | 36% | 0.990 | 0.969 |
+| NEO-140, catalogue colours | −0.326 | 0.185 | 31% | 0.990 | 0.969 |
+| NEO-140, + ZTF pair colour | **−0.368** | **0.171** | 31% | 0.990 | 0.969 |
+| *70–280 m with a ZTF pair colour (n = 17)* | | | | | |
+| Orbit prior only | −0.247 | — | — | — | — |
+| NEO-140, catalogue colours | −0.414 | — | — | — | — |
+| NEO-140, + ZTF pair colour | **−0.456** | — | — | — | — |
+
+## 6.4 Which components account for the improvement?
+
+Table 4 lists the bootstrap comparisons, and Table 5 and Figure 5b the ablations. Values are the improvement of the full model, with catalogue colours, over the ablated configuration.
+
+Replacing the mixtures by single Gaussians has the largest effect. NLL worsens by 0.105 (0.069 to 0.146) on the whole test set, 0.135 (0.075 to 0.184) in the window and 0.101 (0.036 to 0.160) on the Spitzer-verified objects. It is also the only ablation that clearly changes the decision metrics. Without the mixture the window AUC falls by 0.028 (0.008 to 0.052), and recall falls by 11.6 per hundred, although that interval (−1.5 to 28.4) includes zero. A unimodal albedo distribution cannot place mass on both a dark and a bright solution. Near 140 m these two solutions correspond to diameters on opposite sides of the threshold.
+
+Removing the H-noise term matters little overall (0.014; 0.002 to 0.027) but strongly in the window (0.099; 0.071 to 0.132), and it lowers window AUC by 0.013 (0.003 to 0.023). The learned systematic H error converges to about 0.15 mag for NEOs and 0.07 mag for non-NEOs. The difference is consistent with absolute magnitudes of small NEOs being less reliable than those of main-belt asteroids. Near 140 m an error of 0.15 mag in H corresponds to a 7% diameter error. That is enough to move objects across the threshold, so ignoring it makes the model overconfident where it matters most.
+
+Main-belt pretraining improves NLL by 0.037 (0.014 to 0.059) overall and by 0.054 (0.012 to 0.089) for objects with colours, but not significantly in the window (0.015; −0.039 to 0.062). With fewer than a thousand NEO training objects, the colour encoder benefits from the much larger set of main-belt colour–albedo pairs. The relation transfers mainly for large NEOs with good colours. Removing the colour encoder (orbit prior only) costs 0.031 (0.008 to 0.054) overall and 0.089 (0.043 to 0.133) for objects with colours, consistent with Section 6.3.
+
+**Table 4.** Paired bootstrap comparisons for NEO-140 with ZTF pair colours (positive ΔNLL favours NEO-140). Median and 95% interval over 500 resamples. Recall differences are per 100 objects larger than 140 m.
+
+| Comparison | Subset (n) | ΔNLL | ΔRecall | ΔAUC |
+|---|---|---|---|---|
+| vs fixed albedo 0.14 | All (882) | +0.173 [+0.130, +0.226] | −0.5 [−2.6, +3.0] | −0.001 [−0.008, +0.005] |
+| | 70–280 m (178) | +0.019 [−0.066, +0.087] | −2.4 [−9.3, +9.2] | +0.013 [−0.017, +0.038] |
+| | With pair colour (197) | +0.201 [+0.133, +0.275] | −1.5 [−4.1, +1.0] | −0.004 [−0.026, +0.008] |
+| vs population mixture | All | +0.135 [+0.089, +0.191] | −0.5 [−2.9, +2.9] | −0.000 [−0.009, +0.005] |
+| | 70–280 m | −0.011 [−0.090, +0.056] | −2.3 [−9.8, +10.0] | +0.013 [−0.015, +0.040] |
+| vs averaged colours + GBM | All | +0.099 [+0.047, +0.149] | −0.9 [−4.0, +3.1] | −0.002 [−0.011, +0.004] |
+| | 70–280 m | +0.075 [+0.005, +0.146] | −1.5 [−16.9, +9.0] | +0.008 [−0.027, +0.038] |
+| | With photometry (417) | +0.126 [+0.074, +0.175] | −0.5 [−12.2, +1.5] | −0.004 [−0.020, +0.005] |
+| vs orbit prior only | All | +0.039 [+0.016, +0.064] | −0.6 [−3.1, +1.7] | −0.002 [−0.009, +0.002] |
+| | 70–280 m | +0.008 [−0.041, +0.055] | −2.4 [−10.7, +5.7] | −0.004 [−0.022, +0.015] |
+| | With photometry (417) | +0.090 [+0.055, +0.129] | +0.0 [−6.8, +2.3] | −0.002 [−0.011, +0.004] |
+| | 70–280 m with pair colour (17) | +0.212 [+0.106, +0.310] | 0.0 | 0.000 |
+| vs NEO-140, catalogue colours | All | +0.008 [−0.007, +0.024] | −0.4 [−1.5, +0.8] | −0.002 [−0.004, +0.000] |
+| | 70–280 m | −0.027 [−0.062, +0.011] | −1.4 [−5.8, +7.0] | −0.005 [−0.013, +0.001] |
+| | With pair colour (197) | +0.042 [−0.002, +0.083] | 0.0 | 0.000 |
+
+**Table 5.** Ablations (first-round dataset, catalogue colours). ΔNLL is the improvement of the full model over the ablated model; positive values mean the removed component helps. Spitzer-verified: 68 test objects whose labels match published Spitzer tables.
+
+| Removed component | All (882) | 70–280 m (178) | With colours (336) | Spitzer-verified (68) |
+|---|---|---|---|---|
+| Mixture (single Gaussian) | +0.105 [+0.069, +0.146] | +0.135 [+0.075, +0.184] | +0.041 [−0.000, +0.073] | +0.101 [+0.036, +0.160] |
+| H-noise term | +0.014 [+0.002, +0.027] | +0.099 [+0.071, +0.132] | +0.013 [−0.003, +0.029] | +0.039 [+0.015, +0.064] |
+| Main-belt pretraining | +0.037 [+0.014, +0.059] | +0.015 [−0.039, +0.062] | +0.054 [+0.012, +0.089] | +0.053 [−0.009, +0.110] |
+| Colour encoder (orbit only) | +0.031 [+0.008, +0.054] | +0.055 [−0.004, +0.105] | +0.089 [+0.043, +0.133] | +0.070 [−0.009, +0.153] |
+| *Window AUC change, single Gaussian* | | +0.028 [+0.008, +0.052] | | |
+| *Window AUC change, no H-noise* | | +0.013 [+0.003, +0.023] | | |
+
+![**Figure 5.** Paired bootstrap differences in NLL (median and 95% interval, 500 resamples over test objects). (a) NEO-140 with ZTF pair colours against each baseline, on four subsets; positive values favour NEO-140. (b) Ablations of the catalogue-colour model (positive: the removed component helps) and the two ZTF variants against the catalogue-only model (positive: the ZTF variant is better). Colours mark the subset: all test (black), 70–280 m (orange), with photometry (blue), with a ZTF pair colour (green).](figures/fig5_forest.png)
+
+## 6.5 Does ZTF photometry help, and in what form?
+
+Adding raw ZTF inputs (phase-curve fit parameters, $H_g - H_r$ and individual detections) raised the number of test objects with some photometry from 338 to 452. It did not improve the model. Relative to the catalogue-only model, the change in NLL was −0.010 (−0.029 to 0.010) on the whole test set and +0.008 (−0.038 to 0.043) for the 271 objects with ZTF detections. In the window the raw ZTF model was significantly worse, by 0.068 (0.019 to 0.114) (Table 6). We see three likely reasons. First, the detections of a small NEO in a single apparition mix rotation, phase and H error, so individual reduced magnitudes carry little albedo information. Second, detection tokens were seen in pretraining for only 218 main-belt asteroids, so the encoder learned to interpret them from about 330 NEOs. Third, Fink's $H_g - H_r$ does not track the colour we measure from same-night pairs (r = 0.03), so the most colour-like raw input was mainly noise.
+
+The same-night pair colour removes this harm. Relative to the catalogue-only model, the change is +0.008 (−0.007 to 0.024) on the whole test set and +0.042 (−0.002 to 0.083) for the 197 objects with a pair colour. In the window it is −0.027 (−0.062 to 0.011), which is not significant but points in the wrong direction. The pair-colour model has the best overall NLL of all configurations (−0.193), with the smallest spread between seeds (Section 6.7). Its gain over catalogue colours alone is borderline where pair colours exist and absent elsewhere. Only 17 window objects have a pair colour, and the corresponding comparison (+0.046; −0.049 to 0.133) cannot resolve an effect of the size seen elsewhere.
+
+**Table 6.** ZTF input variants compared with the catalogue-only model (ΔNLL, positive = ZTF variant better).
+
+| Subset | Raw ZTF − catalogue | Pair colour − catalogue |
+|---|---|---|
+| All test (882) | −0.010 [−0.029, +0.010] | +0.008 [−0.007, +0.024] |
+| 70–280 m (178) | **−0.068 [−0.114, −0.019]** | −0.027 [−0.062, +0.011] |
+| With colours (catalogue or ZTF) | −0.006 [−0.038, +0.021] | +0.017 [−0.008, +0.043] |
+| 70–280 m with colours | −0.036 [−0.133, +0.057] | +0.022 [−0.050, +0.094] |
+
+## 6.6 Individual objects
+
+Figure 7 shows the prior and posterior diameter distributions for three test objects. The figure uses the seed-0 pair-colour model; the probabilities quoted below are three-seed ensemble values. Panel (a) shows 2002 NV16, the object whose NLL improved most when colour evidence was added. It is an S-type with a Spitzer diameter of 144 m and albedo 0.23. Its ZTF pair colour, 0.64 ± 0.08 mag on the SDSS scale from four pairs, is typical of S-types. The orbit prior is broad and centred near 200 m. With the colour, the posterior narrows around the infrared diameter, and the ensemble mean moves from 209 m (orbit only) to 165 m. Because the object lies almost exactly on the threshold, its probability of exceeding 140 m is 0.71, which correctly expresses that the decision is close.
+
+Panel (b) shows 2002 XC91, the object whose NLL worsened most. Its only colour is a ZTF pair colour of 0.46 ± 0.10 mag from three pairs at a mean phase angle of 41°, which is neutral enough to suggest a C-type. Its Spitzer albedo is 0.22, more typical of S-types. The colour pulled the posterior toward dark albedos and diameters larger than the infrared value of 325 m. The probability of exceeding 140 m remained 1.00, so the decision was unaffected. The example shows that a colour based on few pairs at large phase angle can mislead even when its stated error is moderate. The phase-reddening correction of 0.47 mmag per degree is a population average and may not suit every object.
+
+Panel (c) shows 2000 WP19, the dark object described in the introduction. It has no colours, so its prediction is the orbit prior. The prior peaks near the fixed-albedo diameter of 92 m but has a tail extending past 176 m, and the probability of exceeding 140 m is 0.25, against 0.20 for the fixed albedo. Without colour information the model cannot identify this object as large. It can assign it a non-negligible probability, which matters if follow-up is prioritised by probability rather than by a point estimate.
+
+![**Figure 7.** Predicted diameter distributions for three test NEOs. Grey: orbit prior; green: posterior after the colour update; black: infrared diameter; dashed: 140 m. (a) 2002 NV16, the largest NLL improvement from colour. (b) 2002 XC91, the largest degradation. (c) 2000 WP19, which has no colours; the dash-dotted line marks the fixed-albedo diameter. Densities are for the seed-0 model and are scaled to a common peak height.](figures/fig7_examples.png)
+
+## 6.7 Variation between seeds and the verified subset
+
+Single-seed test NLLs vary considerably (Table 7). For the first-round full model they range from −0.079 to −0.171. For the catalogue-only retraining they range from −0.080 to −0.153, for the raw ZTF model from −0.096 to −0.154, and for the pair-colour model from −0.118 to −0.181. Seed 2 is the weakest for every configuration. The spread between seeds is comparable to the differences between configurations, which is why we report three-seed ensembles and paired bootstrap intervals. The bootstrap intervals do not include training randomness, so differences of a few hundredths of a nat between NEO-140 variants should be treated as provisional. The differences between NEO-140 and the baselines are several times larger than the spread between seeds.
+
+On the 68 Spitzer-verified objects the ablation results agree in sign with the whole test set (Table 5). The single-Gaussian and H-noise effects are significant there. The raw ZTF model's difference from the catalogue-only model on this subset was +0.031 (−0.032 to 0.112).
+
+**Table 7.** Single-seed test NLL (all 882 test objects).
+
+| Configuration | Seed 0 | Seed 1 | Seed 2 | Ensemble |
+|---|---|---|---|---|
+| NEO-140, first round (catalogue colours) | −0.171 | −0.140 | −0.079 | −0.174* |
+| NEO-140, catalogue colours (retrained) | −0.143 | −0.153 | −0.080 | −0.185 |
+| NEO-140, + raw ZTF | −0.108 | −0.154 | −0.096 | −0.175 |
+| NEO-140, + ZTF pair colour | −0.161 | −0.181 | −0.118 | −0.193 |
+
+\*Evaluated on all 885 test objects before the three NEOWISE overlaps were excluded.
+
+# 7 Discussion
+
+**What the results support.** The central result is that orbits, heterogeneous colours and an explicit model of H noise together give a better probability distribution for the diameter of an individual NEO than a fixed albedo, a population albedo distribution, or regression on averaged colours. The improvement holds against an independent infrared instrument and on the subset whose labels we verified against published tables. The largest single contributions come from two components that do not involve colour: the multimodal output and the H-noise term. Colour adds a further, measurable improvement for objects that have it, about 0.09 nats per object over the orbit prior, and ZTF same-night colours extend it to more objects. These are improvements in how well the model describes its uncertainty, more than in where it places its best estimate. The RMSE gain over a fixed albedo is about 10%, from 0.237 to 0.212 dex.
+
+**Why the 140 m decision does not improve.** Three factors explain why a better diameter distribution does not translate into better classification at 140 m. First, colours are scarce near the threshold. Only about a fifth to a third of labelled NEOs between 100 and 200 m have any colour, and only 17 test objects in the 70–280 m window have a ZTF pair colour. Most window objects therefore receive the orbit prior, which differs from a population albedo distribution mainly through H and orbit, and these carry little albedo information for NEOs. Second, where colours do exist for small NEOs they are noisy, with a median catalogue colour error near 0.2 mag in the 100–200 m range. Colour separates C-types from S-types reliably, but within the S-complex alone infrared albedos range from about 0.1 to 0.6 at similar colours (Figure 3b). A factor of four in albedo is a factor of two in diameter, the full width of the decision window. Third, label noise in the window is comparable to the effect being measured. Spitzer diameters carry uncertainties of roughly 20% [VERIFY: per-object uncertainties in Trilling et al. 2010, 2016]. A 20% error moves an object from 120 to 144 m, and Gustafsson et al. (2019) attribute part of the high-albedo tail of Spitzer NEOs to light-curve variability and H errors. The window contains 130 objects larger than 140 m. A recall difference of nine per hundred, about twelve objects, lies within the bootstrap interval. The study would not detect an effect of the size that colours could plausibly produce in this regime.
+
+**Why the averaged-colour baseline loses.** Averaged-colour regression achieves a competitive median error but a poor NLL, and it is worst in the window. A constant predictive width forces it to be either too broad for objects with good colours or too narrow for objects without them. Moeyens et al. (2020) and Ivezić and Ivezić (2020) reported precisions of about 15–17% for main-belt asteroids against WISE. Their setting differs from ours in four ways: brighter objects, SDSS colours of higher signal-to-noise, labels from the same instrument that defined the colour–albedo calibration, and a main-belt rather than NEO population. Our median fractional error for NEOs with colours (29%) is not directly comparable with those values. It should not be read as a contradiction of them.
+
+**Why raw ZTF photometry fails and pair colours do not.** ZTF magnitudes for small NEOs are taken at large and rapidly changing phase angles, and rotation can produce amplitudes of several tenths of a magnitude. A set of individual detections contains colour information only if the model can separate it from these effects. With a few hundred training NEOs and little relevant pretraining it did not learn to. Pairing g and r exposures taken within 72 minutes removes most rotational and geometric variation before the model sees the data. The model then receives one number in a system it already understands from SDSS. The success of this simple construction, compared with the failure of the raw input, indicates that the limitation lay in the representation, not in the information content of ZTF. We interpret this as evidence that, at the current training-set size, physically motivated preprocessing of survey photometry is preferable to end-to-end learning from detections. With much larger training sets the balance could change.
+
+**Instrument shift.** We tuned on NEOWISE and tested on Spitzer. Differences in thermal modelling, beaming parameters and wavelengths between the two surveys are therefore part of the test error. This makes the evaluation conservative for the comparison with baselines, because the baseline scatter was also fitted on NEOWISE. It also means that part of the remaining miscalibration in the window may reflect survey systematics, not model error. A test on held-out NEOWISE NEOs would separate these effects, but it would answer a less relevant question, since NEOWISE and Spitzer both lose sensitivity near 140 m.
+
+**Limitations.** Several limitations constrain the conclusions.
+
+- Only 68 of 882 test labels were verified against primary tables. The remainder rely on the SsODNet selection of diameters, which we did not audit object by object.
+- Three seeds give a limited view of training variability. Seed 2 underperformed in every configuration, which suggests sensitivity to initialisation or to the order of batches that we have not characterised.
+- The colour term receives the orbit context, so its separation from the orbit prior is architectural, not statistical. The "what colour adds" comparison is made against a separately trained orbit-only model, not by switching off the colour term inside one model.
+- The ZTF pair-colour calibration rests on 31 objects. The phase-reddening slope is a single population value, and 2002 XC91 shows that a few noisy pairs at large phase can mislead.
+- We did not evaluate light-curve amplitude or rotation, which affect both the optical H and the infrared diameter.
+- All results concern known, numbered or multi-opposition NEOs with infrared measurements. Newly discovered objects observed over a few nights have larger H errors and fewer colours, and performance on them is likely to be lower.
+
+**Implications for surveys.** For prioritising follow-up, a calibrated probability is more useful than a point estimate. 2000 WP19 shows the difference: a fixed albedo labels it a 92 m object, while NEO-140 gives a one-in-four chance that it exceeds 140 m. Our results indicate that such probabilities are attainable now but sharpen near the threshold only when colours of small NEOs become common. LSST will measure multi-band colours for most NEOs it detects, and NEO Surveyor will measure thermal diameters for many of them [VERIFY: Ivezić et al. 2019; Mainzer et al. 2023]. The architecture described here accepts both kinds of input without modification: new colour indices and facilities become new embeddings. It is therefore positioned to use those data as they arrive.
+
+**Further experiments.** The following experiments were not performed and are proposed:
+
+1. Verify all test labels against the full NEOSurvey and Spitzer tables (Hora et al. 2025) and repeat the evaluation on the verified set.
+2. Train ten or more seeds per configuration and include training randomness in the confidence intervals.
+3. Add colour measurements from other surveys, for example SkyMapper, Gaia DR3 reflectance spectra, MOVIS and dedicated NEO photometry programmes, to raise colour coverage in the 100–200 m range.
+4. Replace the population phase-reddening slope with a per-taxon slope, and weight pair colours by phase angle.
+5. Estimate H jointly with colour from the ZTF pairs, so that the H-noise term can be conditioned on the number and geometry of observations.
+6. Evaluate on NEOs discovered after the training data were frozen, using only the observations available at discovery.
+
+# 8 Conclusion
+
+We asked how much orbits and heterogeneous optical colours reduce the diameter uncertainty of near-Earth objects compared with a fixed albedo of 0.14, and whether this changes the decision about whether an object exceeds 140 m. NEO-140 is a set transformer over individual colour measurements. Its output is combined analytically with an orbit-conditioned albedo prior and mapped to diameter by the H–albedo–diameter relation, with learned absolute-magnitude noise. It was tuned on NEOWISE diameters and tested on 882 NEOs measured mostly by Spitzer. It improves the predictive log-likelihood of the infrared diameter by 0.173 nats per object over a fixed albedo and by 0.099 over averaged-colour gradient boosting. Its log-diameter error falls from 0.237 to 0.212 dex, and its probabilities are better calibrated over the whole test set. The multimodal output and the absolute-magnitude noise term contribute most near the threshold. Colours add 0.09 nats per object over the orbit prior for objects that have them. Same-night ZTF g−r colours extend colour coverage to 197 more test objects without the degradation caused by raw ZTF detections. None of these gains changed recall or AUC for the 140 m decision, because colours are scarce and noisy for objects near that size. The method improves the description of NEO diameter uncertainty now. Whether it improves classification near 140 m depends on colour coverage of small NEOs, which upcoming surveys are expected to provide.
+
+# Data and code availability
+
+The code for dataset construction, model, training, evaluation, ZTF retrieval, pair-colour construction and figures is in the `neo140` directory of the project repository [repository URL and archived DOI to be added by the authors]. Input data are public:
+
+- the SsODNet best-values table (ssp.imcce.fr);
+- the JPL Small-Body Database query API;
+- the NEOWISE diameters and albedos v2.0 archive at the Planetary Data System;
+- the Fink ZTF solar-system API;
+- the published tables of Trilling et al. (2010, 2016).
+
+The retrieved ZTF detections, derived pair colours, test flags and model predictions can be regenerated with the scripts provided and will be deposited with the archived code.
+
+# Declarations
+
+**Author contributions.** [To be completed by the authors.]
+
+**Funding.** [To be completed by the authors.]
+
+**Competing interests.** [To be completed by the authors.]
+
+**Acknowledgements.** This work uses data from the NEOWISE and Spitzer missions, the Zwicky Transient Facility through the Fink broker, the SsODNet service of IMCCE, and the JPL Small-Body Database. [Standard acknowledgement texts required by ZTF, Fink, NEOWISE and Spitzer to be inserted by the authors.]
+
+# References
+
+References marked [VERIFY] were not checked against the primary source in preparing this draft and must be confirmed by the authors. Entries without the mark were checked against arXiv records or the supplied files.
+
+- Bellm, E. C., et al. (2019). The Zwicky Transient Facility: system overview, performance, and first results. *Publications of the Astronomical Society of the Pacific*, 131, 018002. [VERIFY]
+- Berthier, J., et al. (2023). SsODNet: Solar system Open Database Network. *Astronomy & Astrophysics*, 671, A151. [VERIFY]
+- Bishop, C. M. (1994). Mixture density networks. Technical report NCRG/94/004, Aston University. [VERIFY]
+- Carry, B., et al. (2024). Combined spin orientation and phase function of asteroids. *Astronomy & Astrophysics*. [VERIFY: volume, article number]
+- Gneiting, T., & Raftery, A. E. (2007). Strictly proper scoring rules, prediction, and estimation. *Journal of the American Statistical Association*, 102, 359–378. [VERIFY]
+- Gustafsson, A., Trilling, D. E., Mommert, M., McNeill, A., Hora, J. L., Smith, H. A., et al. (2019). Spitzer albedos of near-Earth objects. arXiv:1906.07284. [VERIFY: journal reference]
+- Harris, A. W. (1998). A thermal model for near-Earth asteroids. *Icarus*, 131, 291–301. [VERIFY]
+- Hora, J. L., Siraj, A., Mommert, M., McNeill, A., Trilling, D. E., Gustafsson, A., et al. (2018). Infrared lightcurves of near Earth objects. arXiv:1808.07873. [VERIFY: journal reference]
+- Hora, J. L., Allen, A. J., Trilling, D. E., Smith, H. A., & McNeill, A. (2025). Infrared fluxes and light curves of near-Earth objects: the full Spitzer sample. arXiv:2503.05433. [VERIFY: journal reference]
+- Ivezić, V., & Ivezić, Ž. (2020). Predicting the accuracy of asteroid size estimation with data from the Rubin Observatory Legacy Survey of Space and Time. arXiv:2007.05600. [VERIFY: journal reference]
+- Ivezić, Ž., et al. (2019). LSST: from science drivers to reference design and anticipated data products. *The Astrophysical Journal*, 873, 111. [VERIFY]
+- Lee, J., Lee, Y., Kim, J., Kosiorek, A., Choi, S., & Teh, Y. W. (2019). Set Transformer: a framework for attention-based permutation-invariant neural networks. *Proceedings of the 36th International Conference on Machine Learning*, PMLR 97, 3744–3753. [VERIFY]
+- Mainzer, A., et al. (2011). NEOWISE observations of near-Earth objects: preliminary results. *The Astrophysical Journal*, 743, 156.
+- Mainzer, A., et al. (2014). Initial performance of the NEOWISE reactivation mission. *The Astrophysical Journal*, 784, 110. [VERIFY: title]
+- Mainzer, A. K., et al. (2023). The Near-Earth Object Surveyor mission. *The Planetary Science Journal*, 4, 224. [VERIFY]
+- Masiero, J. R., et al. (2017). NEOWISE reactivation mission year three: asteroid diameters and albedos. *The Astronomical Journal*, 154, 168. [VERIFY: title]
+- Moeyens, J., Myhrvold, N., & Ivezić, Ž. (2020). ATM: an open-source tool for asteroid thermal modeling and its application to NEOWISE data. *Icarus*, 341, 113575. [VERIFY: the size-precision result cited here is as summarised by Ivezić & Ivezić 2020]
+- Möller, A., et al. (2021). FINK, a new generation of broker for the LSST community. *Monthly Notices of the Royal Astronomical Society*, 501, 3272–3288. [VERIFY]
+- Morbidelli, A., Delbo, M., Granvik, M., Bottke, W. F., Jedicke, R., Bolin, B., et al. (2020). Debiased albedo distribution for near Earth objects. arXiv:2001.03550. [VERIFY: journal reference, *Icarus*]
+- Murray, Z. (2023). Using neural networks to model main belt asteroid albedos as a function of their proper orbital elements. arXiv:2305.16392. [VERIFY: journal reference]
+- Nesvorný, D., et al. (2024). NEOMOD 3: the debiased size distribution of near-Earth objects. *Icarus*. [VERIFY]
+- Nugent, C. R., et al. (2015). NEOWISE reactivation mission year one: preliminary asteroid diameters and albedos. *The Astrophysical Journal*, 814, 117. [VERIFY: title]
+- Tang, Y., Jiang, Y., Feng, Y., Zhang, X., & Jiang, X. (2025). Transformer-based approach for accurate asteroid spectra taxonomy and albedo estimation. arXiv:2502.16458. [VERIFY: author name order]
+- Trilling, D. E., et al. (2010). ExploreNEOs. I. Description and first results from the warm Spitzer near-Earth object survey. *The Astronomical Journal*, 140, 770. doi:10.1088/0004-6256/140/3/770.
+- Trilling, D. E., Mommert, M., Hora, J., Chesley, S., Emery, J., Fazio, G., et al. (2016). NEOSurvey 1: initial results from the Warm Spitzer Exploration Science Survey of near Earth object properties. *The Astronomical Journal*, 152, 172.
+- United States Congress (2005). George E. Brown, Jr. Near-Earth Object Survey Act, Public Law 109-155, Section 321. [VERIFY]
+- Zaheer, M., Kottur, S., Ravanbakhsh, S., Póczos, B., Salakhutdinov, R., & Smola, A. J. (2017). Deep sets. *Advances in Neural Information Processing Systems*, 30. [VERIFY]
+
+# Supplementary material
+
+Full results tables for every subset and comparison, generated directly from the evaluation output, are provided in `tables.md`.
+
+# Author queries
+
+1. **Authorship and declarations.** Author list, affiliations, contributions, funding and competing interests are not filled in.
+2. **Unverified references.** References marked [VERIFY] need checking, especially the 140 m mandate citation, the NEOMOD 3 reference and the venue of Moeyens et al. (2020).
+3. **Spitzer uncertainty.** The roughly 20% uncertainty for Spitzer diameters in Sections 2 and 7 should be confirmed from the per-object uncertainties in Trilling et al. (2010, 2016). The 20% value was used when parsing the 2010 table.
+4. **Novelty claim.** The claim that no previous study combines individual multi-survey colour measurements in a probabilistic NEO diameter model evaluated on an independent instrument should be checked against the literature from 2024 to 2026.
+5. **Label sources.** We did not obtain a breakdown of the label sources for the test set (Spitzer programmes, radar, other). A short table would help readers judge the instrument shift.
+6. **ZTF acknowledgements.** ZTF and Fink require specific acknowledgement texts, and the Fink API endpoints and data release used should be cited.
+7. **Target journal.** Section lengths and reference style should be adapted to the target journal.
