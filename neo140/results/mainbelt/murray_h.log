@@ -1,0 +1,10 @@
+murray net 0: epochs 96, val RMSE 0.2855
+murray net 1: epochs 113, val RMSE 0.2906
+murray net 2: epochs 122, val RMSE 0.2882
+murray net 3: epochs 124, val RMSE 0.2891
+murray net 4: epochs 147, val RMSE 0.2861
+murray net 5: epochs 122, val RMSE 0.2850
+murray net 6: epochs 111, val RMSE 0.2867
+murray net 7: epochs 125, val RMSE 0.2837
+murray net 8: epochs 161, val RMSE 0.2864
+murray net 9: epochs 178, val RMSE 0.2842

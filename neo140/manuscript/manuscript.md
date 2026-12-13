@@ -586,7 +586,7 @@ The code for dataset construction, model, training, evaluation, ZTF retrieval, p
 - the Fink ZTF solar-system API;
 - the published tables of Trilling et al. (2010, 2016).
 
-The retrieved ZTF detections, derived pair colours, test flags and model predictions can be regenerated with the scripts provided and will be deposited with the archived code.
+The archived package also contains the retrieved ZTF detections, derived pair colours and phase-curve fits, test labels and flags, every trained checkpoint, the evaluation outputs behind each table, and per-object test predictions (median diameter, 68% interval and P(D > 140 m) for every model). The SsODNet table, the Fink phase-curve table and the NEOWISE archive are not redistributed and are downloaded from their sources.
 
 # Declarations
 
@@ -636,7 +636,11 @@ References marked [VERIFY] were not checked against the primary source in prepar
 
 # Supplementary material
 
-Full results tables for every subset and comparison, generated directly from the evaluation output, are provided in `tables.md`. Figure 4 is produced by `fink_cutouts.py`, Figure 8 by `phase_figure.py`, the phase-curve inputs by `augment_physics.py`, the TabPFN baseline by `tabpfn_baseline.py`, Table 11 by `scoring_rules.py`, the values of Table 9 for this work by `compare_literature.py`, and Table 10 by `mb_compare.py`.
+Full results tables for every subset and comparison, generated directly from the evaluation output, are provided in `tables.md`. Figure 4 is produced by `fink_cutouts.py`, Figure 8 by `phase_figure.py`, the phase-curve inputs by `augment_physics.py`, the TabPFN baseline by `tabpfn_baseline.py`, Table 11 by `scoring_rules.py`, the values of Table 9 for this work by `compare_literature.py`, and Table 10 by `mb_compare.py`. Figures S1 and S2 are produced by `fink_gallery.py` and the per-object predictions by `export_predictions.py`.
+
+![**Figure S1.** ZTF science images of the test object 2002 NV16 at six phase angles between 13° and 48°, retrieved from the Fink broker (63 × 63 pixels, about 1 arcmin; circle at the alert position). Labels give the band, the apparent PSF magnitude and, in brackets, the magnitude reduced to unit heliocentric and geocentric distance. The apparent brightness is dominated by distance; the reduced r magnitude fades from 21.88 at 13° to 22.91 at 48°, the dimming summarised by the slope in Figure 8b.](figures/figS1_phase_images.png)
+
+![**Figure S2.** ZTF science images of twelve test NEOs with infrared diameters in the 70–280 m decision window, ordered by closeness to 140 m among those with Fink detections. Each panel shows the detection with the smallest photometric error. Labels give the infrared diameter, the median and 68% interval of the phase-curve NEO-140 prediction, its P(D > 140 m), and the band, apparent magnitude and date of the image. Objects below and above 140 m look alike in survey images; the size information comes from H, albedo evidence and the label, not from the image.](figures/figS2_window_gallery.png)
 
 # Author queries
 

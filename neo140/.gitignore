@@ -1,5 +1,10 @@
 __pycache__/
-*.pt
-*.npy
-*.parquet
-runs/
+*.pyc
+# large regenerable or third-party inputs (see README, "Data not included")
+dataset*.pt
+ssoBFT*.parquet
+ssoft/
+neowise_pds/
+runs6/
+work/
+NEO-140.zip

@@ -1,0 +1,7 @@
+[full_prop_s0] epoch 1/6 train_nll=-0.8844 val_nll=-0.9976 hsys=[0.11400000005960464, 0.15000000596046448] (90s)
+[full_prop_s0] epoch 2/6 train_nll=-0.9896 val_nll=-1.0162 hsys=[0.09399999678134918, 0.15000000596046448] (89s)
+[full_prop_s0] epoch 3/6 train_nll=-1.0118 val_nll=-1.0264 hsys=[0.08299999684095383, 0.15000000596046448] (94s)
+[full_prop_s0] epoch 4/6 train_nll=-1.0242 val_nll=-1.0374 hsys=[0.07599999755620956, 0.15000000596046448] (92s)
+[full_prop_s0] epoch 5/6 train_nll=-1.0345 val_nll=-1.0445 hsys=[0.0729999989271164, 0.15000000596046448] (88s)
+[full_prop_s0] epoch 6/6 train_nll=-1.0412 val_nll=-1.0505 hsys=[0.07199999690055847, 0.15000000596046448] (87s)
+done full_prop_s0: test NLL -1.0407

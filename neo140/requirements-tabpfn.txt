@@ -1,0 +1,6 @@
+# Separate environment for tabpfn_baseline.py only.
+tabpfn==2.1.3
+torch==2.15.0
+numpy==2.5.3
+pandas==2.3.3
+# tabpfn pulls scikit-learn 1.6.x; weights download from huggingface.co on first use.

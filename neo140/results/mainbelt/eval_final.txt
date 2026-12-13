@@ -1,0 +1,12 @@
+train 114429  test 28607 (D<5 km: 19622)
+in-sample (Murray protocol): mean-albedo MAE 0.278, Murray MAE 0.175, reduction 37.1%
+Mean albedo (Murray reference)                 MAE 0.278  reduction   0.0% [0.0, 0.0]  D<5km   0.0%  D>=5km   0.0%  RMSE logD 0.160  NLL -0.397
+Murray (2023) re-implementation                MAE 0.177  reduction  36.2% [35.6, 36.8]  D<5km  34.2%  D>=5km  41.3%  RMSE logD 0.117  NLL -0.701
+Murray re-implementation + H input             MAE 0.149  reduction  46.5% [45.9, 47.1]  D<5km  48.9%  D>=5km  40.2%  RMSE logD 0.098  NLL -0.849
+NEO-140, orbit only (osculating)               MAE 0.171  reduction  38.6% [37.8, 39.4]  D<5km  43.3%  D>=5km  26.5%  RMSE logD 0.122  NLL -0.914
+NEO-140, orbit + proper elements               MAE 0.153  reduction  45.0% [44.3, 45.7]  D<5km  48.2%  D>=5km  36.5%  RMSE logD 0.111  NLL -0.988
+NEO-140, orbit + proper elements + colours     MAE 0.136  reduction  51.0% [50.4, 51.6]  D<5km  52.0%  D>=5km  48.6%  RMSE logD 0.098  NLL -1.047
+vs Murray Murray re-implementation + H input {'mae_gain': [0.02735292482048786, 0.02870213844158434, 0.029940195925418838], 'nll_gain': [0.14259959757328033, 0.14819541573524475, 0.15399587154388428]}
+vs Murray NEO-140, orbit only (osculating) {'mae_gain': [0.004608119807580828, 0.0068281820711583174, 0.008850917432910964], 'nll_gain': [0.20313273285935735, 0.21268397647936954, 0.22307103387441216]}
+vs Murray NEO-140, orbit + proper elements {'mae_gain': [0.022780964132800074, 0.024469480542985714, 0.02608854000659051], 'nll_gain': [0.2772040815207475, 0.2867977629931842, 0.29640020716800486]}
+vs Murray NEO-140, orbit + proper elements + colours {'mae_gain': [0.03929099435950465, 0.041285132727951715, 0.04313350515566865], 'nll_gain': [0.33556421501937894, 0.34618694897540114, 0.357234802710063]}

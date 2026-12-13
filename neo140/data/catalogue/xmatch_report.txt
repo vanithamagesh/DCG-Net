@@ -1,0 +1,50 @@
+JPL rows 1266  matched to SsODNet 1247
+
+### NEOWISE
+          with_IR_diam  survey_colours(SDSS/SkyMapper/Gaia)  survey_col_err<0.05  any_visible_colours  colours_or_vis_spectrum
+Dbin                                                                                                                          
+<100                87                                    1                    0                   10                       10
+100-120             18                                    0                    0                    0                        1
+120-140             14                                    1                    0                    3                        4
+140-160             23                                    1                    0                    4                        6
+160-200             43                                    4                    0                    7                        7
+200-300            113                                   15                    3                   29                       37
+300-1000           546                                  127                   52                  192                      233
+>1000              403                                  198                  129                  253                      285
+
+### Spitzer/other
+          with_IR_diam  survey_colours(SDSS/SkyMapper/Gaia)  survey_col_err<0.05  any_visible_colours  colours_or_vis_spectrum
+Dbin                                                                                                                          
+<100                50                                    6                    0                   10                       14
+100-120             16                                    0                    0                    2                        2
+120-140             11                                    3                    1                    3                        3
+140-160             18                                    7                    0                   10                       13
+160-200             26                                    6                    1                    6                        6
+200-300            116                                   30                    9                   44                       53
+300-1000           449                                  117                   42                  151                      184
+>1000              219                                   73                   38                  104                      116
+
+### All unique NEOs with IR/radar diameter
+          with_IR_diam  survey_colours(SDSS/SkyMapper/Gaia)  survey_col_err<0.05  any_visible_colours  colours_or_vis_spectrum
+Dbin                                                                                                                          
+<100               137                                    7                    0                   20                       24
+100-120             34                                    0                    0                    2                        3
+120-140             25                                    4                    1                    6                        7
+140-160             41                                    8                    0                   14                       19
+160-200             69                                   10                    1                   13                       13
+200-300            229                                   45                   12                   73                       90
+300-1000           995                                  244                   94                  343                      417
+>1000              622                                  271                  167                  357                      401
+
+Near-threshold 100-200 m: N= 172  by source {'NEOWISE': 98, 'Spitzer/other': 74}
+ survey colours: 22  any vis colours: 36  colour or vis spectrum: 43
+ best colour err among those with survey colours: median 0.204, quartiles [0.074, 0.523]
+ taxonomy complexes (any technique): {'S': 33, 'M': 3, 'L': 2, 'Q': 2, 'V': 2, 'D': 2, 'E': 1, 'C': 1}
+ H range near threshold: {'min': 19.92, '50%': 21.665, 'max': 24.78}
+Window 70-280 m: N=400 survey_col=62 any_vis=104 col_or_spec=124
+Window 50-400 m: N=706 survey_col=114 any_vis=180 col_or_spec=218
+
+All sizes: IR-diam N=2152, survey colours=589 (err<0.05: 275), any vis colours=828, colour or vis spectrum=974
+All-sizes complex split among those with vis info: {'S': 453, 'C': 116, 'Q': 80, 'X': 39, 'V': 29, 'P': 24, 'M': 24, 'K': 19, 'D': 18, 'B': 16, 'L': 16, 'R': 11, 'E': 8, 'Ch': 7, 'A': 6, 'U': 4, 'T': 1, 'Z': 1}
+
+All NEOs with 21.5<=H<=23: N=5934, survey colours=114, IR diameter=184
