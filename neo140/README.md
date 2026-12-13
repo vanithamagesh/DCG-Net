@@ -18,6 +18,7 @@ a calibrated probability that the asteroid is larger than 140 m.
 | `models/runs*/` | Trained checkpoints (`.pt`), training logs and saved test predictions (`.npy`) for every configuration and seed (3 seeds each) |
 | `results/neo/`, `results/mainbelt/` | Evaluation outputs behind every table (JSON + text), scoring-rule analysis, TabPFN results, main-belt comparison |
 | `predictions/test_predictions.csv` | Per-object test predictions: median diameter, 68% interval and P(D > 140 m) for every model (`export_predictions.py`) |
+| `neowise_images.py` | Real NEOWISE infrared images (Figure S3): IRSA moving-object search, frames from IRSA's public AWS bucket, stacks aligned on the asteroid |
 | `manuscript/` | Manuscript (Markdown, Word, PDF), supplementary tables, all figures |
 
 Checkpoint folders map to the manuscript as follows: `runs1_catalogue_ablations`
@@ -123,6 +124,10 @@ python export_predictions.py work predictions/test_predictions.csv
 
 ```bash
 python figures.py --scratch work --bft work/dl/ssoBFT.parquet --out manuscript
+```
+
+```bash
+python neowise_images.py --obj 892304 "2015 GY" --obj 618348 "2016 PN" --obj 363305 "2002 NV16" --obj 524530 "2002 XC91" --cache work/irsa --out manuscript/figures/figS3_neowise_images.png
 ```
 
 ```bash
