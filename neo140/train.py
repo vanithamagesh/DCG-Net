@@ -17,12 +17,14 @@ CONFIGS = {
     'single_gauss': dict(K=1, M=1, use_colour=True, learn_hsys=True, pretrain=True),
     'no_hnoise':    dict(K=3, M=2, use_colour=True, learn_hsys=False, pretrain=True),
     'no_pretrain':  dict(K=3, M=2, use_colour=True, learn_hsys=True, pretrain=False),
+    # ZTF physics: fuse a ZTF phase-curve H with the catalogue H (data from augment_physics.py)
+    'fuse_hz':      dict(K=3, M=2, use_colour=True, learn_hsys=True, pretrain=True, fuse_hz=True),
 }
 KEYS = ['tok_num', 'tok_cat', 'mask', 'orb', 'H', 'Herr', 'logD', 's_logD', 'is_neo']
 
 
 def batch(D, idx):
-    return {k: D[k][idx] for k in KEYS}
+    return {k: D[k][idx] for k in KEYS + ['Hz', 'Hz_err', 'has_hz'] if k in D}
 
 
 def run_epochs(model, D, tr, va, epochs, lr, bs, patience, log, tag):
@@ -77,7 +79,7 @@ def main():
     log(f'config={a.config} seed={a.seed} {cfg}')
 
     model = NEO140(D['orb'].shape[1], D['vocab_sizes'], K=cfg['K'], M=cfg['M'],
-                   use_colour=cfg['use_colour'], learn_hsys=cfg['learn_hsys'])
+                   use_colour=cfg['use_colour'], learn_hsys=cfg['learn_hsys'], fuse_hz=cfg.get('fuse_hz', False))
     if not cfg['learn_hsys']:
         with torch.no_grad():
             model.log_hsys.fill_(math.log(1e-3))

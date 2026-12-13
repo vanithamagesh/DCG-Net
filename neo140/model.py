@@ -80,9 +80,9 @@ class ColourEncoder(nn.Module):
 
 
 class NEO140(nn.Module):
-    def __init__(self, n_orb, vocab_sizes, d=64, K=3, M=2, use_colour=True, learn_hsys=True):
+    def __init__(self, n_orb, vocab_sizes, d=64, K=3, M=2, use_colour=True, learn_hsys=True, fuse_hz=False):
         super().__init__()
-        self.K, self.M, self.use_colour = K, M, use_colour
+        self.K, self.M, self.use_colour, self.fuse_hz = K, M, use_colour, fuse_hz
         self.orb = mlp(n_orb, d, d)
         self.prior = MixtureHead(d, K)
         if use_colour:
@@ -91,6 +91,11 @@ class NEO140(nn.Module):
             self.lik = MixtureHead(d, M, mu_init=(-1.2, -0.5), smin=0.03)
         # absolute-magnitude systematic (mag), [non-NEO, NEO]
         self.log_hsys = nn.Parameter(torch.log(torch.tensor([0.15, 0.15])), requires_grad=learn_hsys)
+        if fuse_hz:
+            # second, independent H from ZTF phase-curve fits: learned offset (band + opposition
+            # effect) and learned systematic error; fused with the catalogue H by inverse variance
+            self.hz_off = nn.Parameter(torch.tensor(0.0))
+            self.log_sz = nn.Parameter(torch.log(torch.tensor(0.3)))
 
     # ---------------------------------------------------------------
     def albedo_mixture(self, b):
@@ -120,9 +125,16 @@ class NEO140(nn.Module):
         """Mixture over true log10 D (metres), including H noise."""
         lw, mu, s = self.albedo_mixture(b)
         hsys = self.log_hsys.exp()[b['is_neo'].long()]
-        sH = torch.sqrt(b['Herr'] ** 2 + hsys ** 2)
-        muD = LOG_C - 0.5 * mu - b['H'][:, None] / 5.0
-        sD = torch.sqrt((0.5 * s) ** 2 + (0.2 * sH[:, None]) ** 2)
+        vH = b['Herr'] ** 2 + hsys ** 2
+        H = b['H']
+        if self.fuse_hz and 'Hz' in b:
+            vz = b['Hz_err'] ** 2 + self.log_sz.exp() ** 2
+            Hz = b['Hz'] + self.hz_off
+            has = b['has_hz'] > 0
+            Hf = (H / vH + Hz / vz) / (1 / vH + 1 / vz)
+            H, vH = torch.where(has, Hf, H), torch.where(has, 1 / (1 / vH + 1 / vz), vH)
+        muD = LOG_C - 0.5 * mu - H[:, None] / 5.0
+        sD = torch.sqrt((0.5 * s) ** 2 + vH[:, None] / 25.0)
         return lw, muD, sD
 
     def nll(self, b):
