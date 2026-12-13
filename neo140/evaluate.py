@@ -149,6 +149,10 @@ def main():
         subsets['with_ztf_detections'] = np.flatnonzero(ndet > 0)
         subsets['window_with_ztf_detections'] = np.flatnonzero((Dm >= 70) & (Dm <= 280) & (ndet > 0))
         subsets['with_ztf_fit'] = np.flatnonzero(nfit > 0)
+    if 'n_pair' in D:
+        npair = D['n_pair'].numpy()[te]
+        subsets['with_ztf_pair'] = np.flatnonzero(npair > 0)
+        subsets['window_with_ztf_pair'] = np.flatnonzero((Dm >= 70) & (Dm <= 280) & (npair > 0))
     if a.flags:
         subsets = {k: np.intersect1d(v, np.flatnonzero(keep)) for k, v in subsets.items()}
     table = {m: {s: metrics(p, logD, s_lab, I) for s, I in subsets.items()} for m, p in preds.items()}
@@ -159,7 +163,7 @@ def main():
     R = a.ref
     if R in preds:
         for other in [k for k in preds if k != R]:
-            for s in [x for x in ['all_test', 'window_70_280m', 'with_colours', 'window_with_colours', 'with_ztf_detections', 'spitzer_verified'] if x in subsets]:
+            for s in [x for x in ['all_test', 'window_70_280m', 'with_colours', 'window_with_colours', 'with_ztf_detections', 'with_ztf_pair', 'window_with_ztf_pair', 'spitzer_verified'] if x in subsets]:
                 I = subsets[s]; d_nll, d_rec, d_auc = [], [], []
                 for _ in range(a.boot):
                     J = rng.choice(I, len(I))
