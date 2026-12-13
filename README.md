@@ -115,28 +115,59 @@ Citation details will be added when the accompanying paper is published.
 
 The code is released under the MIT Licence. The datasets are subject to the terms of their providers.
 
-## Video extension (dcgvideo)
+## PulseVessel: handheld fundus video
 
-`dcgvideo/` adds Monte Carlo methods for handheld fundus video:
-- MC-dropout uncertainty for each frame;
-- a Monte Carlo simulator that turns still images into labelled video;
-- particle-filter registration and uncertainty-weighted fusion of frames;
-- detection of spontaneous venous pulsation, with uncertainty.
+The video code in this repository implements PulseVessel, described in the manuscript "Sequential Monte Carlo Frame Alignment for Uncertainty-Weighted Retinal Vessel Mapping and Exploratory Pulsation Analysis in Handheld Fundus Videos" (V. Vanitha, submitted to Medical Image Analysis). The version used for the manuscript is the tag [`pulsevessel-v1.0`](https://github.com/vanithamagesh/DCG-Net/tree/pulsevessel-v1.0) on the `pulsevessel` branch. PulseVessel-Net in the manuscript is the network in `dcgnet/model.py` with spatial dropout (`p_drop=0.1`) kept active at test time, fine-tuned on the RVD training keyframes; the network above is otherwise unchanged.
 
-The DCG-Net model above is unchanged. It only gains an optional `p_drop` argument, which is off by default.
-See [docs/VIDEO.md](docs/VIDEO.md).
+### Contents
+
+| Part of the method | Code |
+|---|---|
+| Per-frame segmentation with Monte Carlo dropout | `dcgnet/model.py`, `dcgnet/uq.py`, `dcgvideo/predictors.py` |
+| Fine-tuning and keyframe evaluation on RVD | `scripts/rvd_keyframes.py`, `dcgvideo/rvd.py` |
+| Simulator of handheld fundus video (camera motion, optics, pulsation) | `dcgvideo/sim/` |
+| Annealed particle-filter registration (chamfer likelihood, annealing layers, bounded refinement with the safeguard, rescue search, gate) | `dcgvideo/smc/filter.py`, `likelihood.py`, `refine.py`, `pipeline.py` |
+| Uncertainty-weighted fusion and frame quality | `dcgvideo/smc/fusion.py`, `dcgvideo/quality.py` |
+| Baselines: ECC stabilisation, vessel ICP, SIFT with RANSAC | `dcgvideo/stabilize.py`, `scripts/media_video.py` |
+| Vessel width near the optic disc and the pulsation scores | `dcgvideo/svp/`, `scripts/rvd_svp_profiles.py`, `scripts/rvd_svp_learn.py` |
+| Real-video experiments, label transfer, fusion variants, temperature scaling | `scripts/media_video.py`, `scripts/media_analysis.py` |
+| Registration error on real keyframes with simulated motion | `scripts/media_semisynth.py` |
+| Training videos registered again with the safeguard | `scripts/media_a3_safeguard.py` |
+| Numbers quoted in the manuscript | `scripts/media_report.py`, `scripts/media_manuscript_stats.py` |
+| Figures | `scripts/paper_figures.py`, `scripts/media_figures.py`, `scripts/media_case_figure.py`, `scripts/media_journal_figures.py` |
+
+### Weights and results
+
+- `checkpoints/pulsevessel_rvd_finetune_512.pt`: PulseVessel-Net fine-tuned on RVD at 512 pixels, with its validation threshold of 0.36.
+- `results/rvd/medIA/`: per-video results of every journal experiment (`raw/` for the real-video runs, `B4_raw/` for the semi-synthetic test, `A1` to `B5` summaries) and `manuscript_stats.json`. `RESULTS_medIA.md` in the same folder records the settings and run times of each experiment.
+- `results/rvd/analysis_final/` and `results/rvd/figures_final/`: pixel-level bins and maps of the final runs with per-video dropout seeding, from which the real-image figures are drawn.
+- `results/synthetic/` and `results/ablation/`: simulated benchmark and ablation.
+
+### Data
+
+RVD is available from Zenodo (record 8287928) under the CC BY-NC-ND 4.0 licence. `scripts/rvd_prepare.py` downloads and unpacks it into `data/rvd`:
 
 ```bash
-bash scripts/run_synthetic.sh
+python scripts/rvd_prepare.py --root data/rvd --videos eval
 ```
 
-This runs the tests, the demo, the synthetic benchmark and the ablation, and writes the results to `results/`.
-The included results are from simulated clips only; the method has not yet been run on real video.
+### Reproducing the journal results
 
-### RVD on a GPU
-
-`notebooks/PulseVessel_RVD_Colab.ipynb` runs the full RVD study on a Colab GPU: high-resolution training with several seeds, keyframe evaluation with the official RVD metrics, and the video pipeline with SVP detection. On any other GPU machine:
+On a CPU, three dropout passes take about 3 minutes per video and the particle filter about 6 seconds. The scripts accept `--shard k/n` to split the videos over several processes.
 
 ```bash
-bash scripts/run_rvd_gpu.sh
+W=checkpoints/pulsevessel_rvd_finetune_512.pt
+python scripts/media_video.py --root data/rvd --weights $W --split testing      # 118 test videos
+python scripts/media_video.py --root data/rvd --weights $W --split validation   # 32 validation videos
+python scripts/media_semisynth.py --root data/rvd --weights $W --regime standard
+python scripts/media_semisynth.py --root data/rvd --weights $W --regime strong
+python scripts/media_a3_safeguard.py
+for item in a2 a4 a5 a6 b1 b2 b3 b4; do python scripts/media_analysis.py $item; done
+python scripts/media_report.py
+python scripts/media_manuscript_stats.py
+python scripts/media_journal_figures.py --out results/rvd/journal_figures
 ```
+
+`scripts/media_journal_figures.py` draws Figs 6, 8, 9, 10 and 12 of the manuscript at 600 dpi from the stored result files and prints the numbers that the text quotes. The simulated benchmark and the ablation are run with `bash scripts/run_synthetic.sh`, and `notebooks/PulseVessel_RVD_Colab.ipynb` trains PulseVessel-Net on a Colab GPU. Further notes on the video package are in [docs/VIDEO.md](docs/VIDEO.md).
+
+The experiments used Python 3.13, PyTorch 2.15 and OpenCV 5.1.
