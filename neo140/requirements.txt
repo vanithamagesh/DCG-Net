@@ -7,6 +7,6 @@ scikit-learn==1.10.0
 matplotlib==3.11.2
 pyarrow==26.0.1
 requests==2.34.2
-astropy==8.0.3      # neowise_images.py only
+astropy==8.0.3      # neowise_images.py, spitzer_images.py
 # Optional, in a SEPARATE environment: TabPFN baseline (needs scikit-learn < 1.7,
 # which changes the GBM baseline). See requirements-tabpfn.txt.
