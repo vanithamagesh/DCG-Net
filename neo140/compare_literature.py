@@ -1,6 +1,6 @@
 """Metrics that match those reported in related studies, for Table 8 of the manuscript.
 
-Albedo mean absolute error relative to a constant (median training) albedo, as in Murray (2023),
+Mean absolute error in log10 albedo relative to a constant mean log albedo, as in Murray (2023),
 and the robust fractional size scatter sigma_G = 0.741 IQR of ln(D_pred / D_IR), for comparison
 with the size precision quoted by Ivezic & Ivezic (2020). Usage: python compare_literature.py SCRATCH
 """
@@ -26,11 +26,12 @@ subs = {'all': keep, 'with photometry': keep & (ntok > 0)}
 if be is not None:
     subs['precise colour (best err<0.05)'] = keep & (ntok > 0) & (np.nan_to_num(be, nan=9) < 0.05)
 const_med = np.median(ptr)
+log_mean = np.mean(np.log10(ptr))          # Murray (2023) reference: mean log10 albedo
 out = {}
 for sn, m in subs.items():
     print(f'== {sn}: n={m.sum()}')
     pt = 10 ** lp_true[m]
-    mae_const = np.mean(np.abs(const_med - pt)); mae_014 = np.mean(np.abs(0.14 - pt))
+    mae_const = np.mean(np.abs(const_med - pt)); mael_const = np.mean(np.abs(log_mean - np.log10(pt)))
     for k, p in models.items():
         yh = np.asarray(p['logD_mean'])[m]
         ph = 10 ** (2 * (LOG_C - H[m] / 5 - yh))
@@ -39,6 +40,6 @@ for sn, m in subs.items():
         sig_g = 0.7413 * (np.percentile(r, 75) - np.percentile(r, 25))
         rms = np.sqrt(np.mean(r ** 2))
         print(f'  {k:26s} albedo MAE {mae:.3f} (vs median-albedo {mae_const:.3f}: {100*(1-mae/mae_const):+.0f}%)  '
-              f'logp MAE {mael:.3f}  size scatter sigmaG {100*sig_g:.0f}%  rms {100*rms:.0f}%')
-        out[(sn, k)] = dict(n=int(m.sum()), mae=mae, red=1 - mae / mae_const, sigg=sig_g, rms=rms)
+              f'logp MAE {mael:.3f} (vs mean log albedo {mael_const:.3f}: {100*(1-mael/mael_const):+.0f}%)  size scatter sigmaG {100*sig_g:.0f}%  rms {100*rms:.0f}%')
+        out[(sn, k)] = dict(n=int(m.sum()), mae=mae, red=1 - mae / mae_const, mael=mael, redl=1 - mael / mael_const, sigg=sig_g, rms=rms)
     print(f'  median training albedo {const_med:.3f}')
