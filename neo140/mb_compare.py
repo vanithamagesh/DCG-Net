@@ -143,8 +143,12 @@ def part_neo140(a):
 # ------------------------------------------------------------------ evaluation
 def mix_median(lw, mu, sd, lo=-3.0, hi=0.2, n=800):
     g = np.linspace(lo, hi, n)
-    cdf = (np.exp(lw)[:, :, None] * norm.cdf((g[None, None] - mu[:, :, None]) / sd[:, :, None])).sum(1)
-    return g[np.argmax(cdf >= 0.5, axis=1)]
+    out = np.empty(len(lw))
+    for s in range(0, len(lw), 1000):                      # chunked to bound memory
+        sl = slice(s, s + 1000)
+        cdf = (np.exp(lw[sl])[:, :, None] * norm.cdf((g[None, None] - mu[sl][:, :, None]) / sd[sl][:, :, None])).sum(1)
+        out[sl] = g[np.argmax(cdf >= 0.5, axis=1)]
+    return out
 
 
 def gauss_nll(y, mu, s):
