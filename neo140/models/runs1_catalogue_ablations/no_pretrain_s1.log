@@ -1,0 +1,15 @@
+config=no_pretrain seed=1 {'K': 3, 'M': 2, 'use_colour': True, 'learn_hsys': True, 'pretrain': False}
+[finetune] epoch 1/80 train_nll=-0.0638 val_nll=-0.1654 hsys=[0.15000000596046448, 0.15199999511241913] (0s)
+[finetune] epoch 2/80 train_nll=-0.1783 val_nll=-0.1650 hsys=[0.15000000596046448, 0.15299999713897705] (0s)
+[finetune] epoch 3/80 train_nll=-0.1893 val_nll=-0.2061 hsys=[0.15000000596046448, 0.15399999916553497] (0s)
+[finetune] epoch 4/80 train_nll=-0.2126 val_nll=-0.1807 hsys=[0.15000000596046448, 0.15399999916553497] (1s)
+[finetune] epoch 5/80 train_nll=-0.2210 val_nll=-0.1880 hsys=[0.15000000596046448, 0.15399999916553497] (1s)
+[finetune] epoch 6/80 train_nll=-0.2443 val_nll=-0.1724 hsys=[0.15000000596046448, 0.15399999916553497] (1s)
+[finetune] epoch 7/80 train_nll=-0.2274 val_nll=-0.2056 hsys=[0.15000000596046448, 0.15399999916553497] (1s)
+[finetune] epoch 8/80 train_nll=-0.2554 val_nll=-0.1675 hsys=[0.15000000596046448, 0.15399999916553497] (1s)
+[finetune] epoch 9/80 train_nll=-0.2469 val_nll=-0.1943 hsys=[0.15000000596046448, 0.15399999916553497] (1s)
+[finetune] epoch 10/80 train_nll=-0.2614 val_nll=-0.2038 hsys=[0.15000000596046448, 0.15399999916553497] (1s)
+[finetune] epoch 11/80 train_nll=-0.2864 val_nll=-0.1701 hsys=[0.15000000596046448, 0.15399999916553497] (0s)
+[finetune] epoch 12/80 train_nll=-0.3040 val_nll=-0.2061 hsys=[0.15000000596046448, 0.15299999713897705] (1s)
+[finetune] epoch 13/80 train_nll=-0.3115 val_nll=-0.1512 hsys=[0.15000000596046448, 0.15299999713897705] (1s)
+test nll=-0.0659  hsys=[0.15000000596046448, 0.15399999916553497]
