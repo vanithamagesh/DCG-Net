@@ -79,14 +79,43 @@ class ColourEncoder(nn.Module):
         return self.norm(h.squeeze(1)), has
 
 
+class ColourSummary(nn.Module):
+    """Ablation of ColourEncoder: fixed per-colour-index summaries instead of a set transformer.
+
+    For each colour index (including the ZTF phase-slope token, which is one token and so
+    passes through unchanged) the measurements are reduced to an inverse-variance mean value,
+    the combined log10 error, the mean phase / 30, log(1 + count) and a presence flag.  Facility,
+    photometric system and technique are discarded, as in averaged-colour regression.  An MLP
+    maps the concatenated summaries to the same d-dimensional vector the set transformer gives.
+    """
+    def __init__(self, vocab_sizes, d=64, drop=0.1):
+        super().__init__()
+        self.n_idx = vocab_sizes['index']
+        self.net = mlp(5 * self.n_idx, d, d, n=2, drop=drop)
+        self.norm = nn.LayerNorm(d)
+
+    def forward(self, tok_num, tok_cat, mask):
+        oh = F.one_hot(tok_cat[..., 0].clamp(min=0), self.n_idx).float() * mask[..., None].float()   # B,T,I
+        w = 10 ** (-2 * tok_num[..., 1])[..., None] * oh                                            # inverse variance
+        sw = w.sum(1).clamp(min=1e-12)
+        cnt = oh.sum(1); pres = (cnt > 0).float()
+        mean = (w * tok_num[..., 0:1]).sum(1) / sw * pres
+        lerr = (-0.5 * torch.log10(sw)) * pres
+        ph = (oh * tok_num[..., 2:3]).sum(1) / cnt.clamp(min=1)
+        h = self.net(torch.cat([mean, lerr, ph, torch.log1p(cnt), pres], -1))
+        return self.norm(h), mask.any(1)
+
+
 class NEO140(nn.Module):
-    def __init__(self, n_orb, vocab_sizes, d=64, K=3, M=2, use_colour=True, learn_hsys=True, fuse_hz=False):
+    def __init__(self, n_orb, vocab_sizes, d=64, K=3, M=2, use_colour=True, learn_hsys=True, fuse_hz=False,
+                 colour_encoder='set'):
         super().__init__()
         self.K, self.M, self.use_colour, self.fuse_hz = K, M, use_colour, fuse_hz
         self.orb = mlp(n_orb, d, d)
         self.prior = MixtureHead(d, K)
         if use_colour:
-            self.col = ColourEncoder(vocab_sizes, d)
+            self.col = (ColourEncoder(vocab_sizes, d) if colour_encoder == 'set'
+                        else ColourSummary(vocab_sizes, d))
             self.lik_net = mlp(2 * d, d, d, n=1)
             self.lik = MixtureHead(d, M, mu_init=(-1.2, -0.5), smin=0.03)
         # absolute-magnitude systematic (mag), [non-NEO, NEO]

@@ -22,13 +22,15 @@ a calibrated probability that the asteroid is larger than 140 m.
 | `spitzer_images.py` | Real Spitzer IRAC 4.5 µm images (Figure S4) of test NEOs from the NEOSurvey observations behind their labels: IRSA moving-object search, SIA frame list, Spitzer Heritage Archive frames |
 | `ztf_fullframe.py` | Full-frame ZTF science images of an asteroid on one night (Figure S5): camera footprint, full quadrant, track region, per-exposure cutouts |
 | `make_animation.py` | Spitzer time-lapse of an asteroid (supplementary videos; GIF and MP4, needs ffmpeg for MP4) |
-| `technical_analyses.py` | Section 6.12 and Tables 12–13: H offset and scatter sensitivity, uncertainty budget, residuals by H, validation vs test offset, NEATM beaming-parameter sensitivity |
+| `technical_analyses.py` | Section 6.12 and Tables 13–14: H offset and scatter sensitivity, uncertainty budget, residuals by H, validation vs test offset, NEATM beaming-parameter sensitivity |
+| `ablation_summary.py` | Table 6: set-transformer ablation (per-colour summaries, config `fuse_hz_summary`) against the phase-curve reference, paired bootstrap under both scoring rules |
 | `manuscript/` | Manuscript (Markdown, Word, PDF), supplementary tables, all figures |
 
 Checkpoint folders map to the manuscript as follows: `runs1_catalogue_ablations`
-(Table 3 ablations), `runs2_catalogue_only` (catalogue colours), `runs3_ztf`
+(Table 5 ablations), `runs2_catalogue_only` (catalogue colours), `runs3_ztf`
 (averaged ZTF colours), `runs4_pair` (same-night pair colours), `runs5_phys`
-(phase-curve physics; `phys_full` is the reference model), `runs_orbit` (orbit-only).
+(phase-curve physics; `phys_full` is the reference model), `runs7_summary` (set-transformer
+ablation with per-colour summaries, Table 6), `runs_orbit` (orbit-only).
 
 ### Install
 
@@ -100,6 +102,11 @@ for s in 0 1 2; do python train.py --data out/dataset_phys.pt --config fuse_hz -
 ```
 
 ```bash
+for s in 0 1 2; do python train.py --data out/dataset_phys.pt --config fuse_hz_summary --seed $s --threads 1 --out runs7/phys_summary_s$s; done
+python ablation_summary.py . out/summary_ablation.json
+```
+
+```bash
 python evaluate.py --data out/dataset_phys.pt --runs runs2 runs4 runs5 runs_orbit --ref phys_full --flags out/test_flags_phys.csv --boot 500 --out out/results_phys.json
 ```
 
@@ -160,10 +167,10 @@ Commands run from `work/` with the scripts on the path; each script prints its
 options with `--help`. `dataset_cat.pt` is the same `build_dataset.py` command
 without `--pairs`; the ZTF-averaged variant adds `--ssoft dl/ssoft/ssoft_shg1g2.parquet
 --fink dl/fink/neo dl/fink/mba`. `run_all.sh` trains the catalogue configurations
-(Table 3). Main-belt runs: `orbit_osc` and `orbit_prop` with `--pre-epochs 100`,
+(Table 5). Main-belt runs: `orbit_osc` and `orbit_prop` with `--pre-epochs 100`,
 `full_prop` with the default 6, seeds 0–2, plus `--part murray --with-h`.
 TabPFN: `--features avg` and `avg_phys`, seeds 0–2, in the separate environment.
-Times on 2–4 CPU threads: one NEO-140 run about 12 min (pretraining 6 × ~110 s),
+Times on 2–4 CPU threads: one NEO-140 run about 12 min (pretraining 6 × ~110 s; the per-colour-summary ablation about 1 min),
 one main-belt `full_prop` run about 10 min, one TabPFN run about 3 min.
 
 ### Licence

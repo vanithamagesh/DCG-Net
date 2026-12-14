@@ -1,4 +1,4 @@
-"""Metrics that match those reported in related studies, for Table 8 of the manuscript.
+"""Metrics that match those reported in related studies, for Table 10 of the manuscript.
 
 Mean absolute error in log10 albedo relative to a constant mean log albedo, as in Murray (2023),
 and the robust fractional size scatter sigma_G = 0.741 IQR of ln(D_pred / D_IR), for comparison

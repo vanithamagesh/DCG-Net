@@ -6,6 +6,7 @@ Configurations (ablations)
   single_gauss: K=1, M=1                                -> value of mixture outputs
   no_hnoise   : H systematic fixed near zero            -> value of modelling H error
   no_pretrain : full model trained on NEOs only         -> value of main-belt transfer
+  fuse_hz_summary: fuse_hz with per-colour summaries in place of the set transformer
 """
 import argparse, copy, json, math, time
 import numpy as np, torch
@@ -19,6 +20,9 @@ CONFIGS = {
     'no_pretrain':  dict(K=3, M=2, use_colour=True, learn_hsys=True, pretrain=False),
     # ZTF physics: fuse a ZTF phase-curve H with the catalogue H (data from augment_physics.py)
     'fuse_hz':      dict(K=3, M=2, use_colour=True, learn_hsys=True, pretrain=True, fuse_hz=True),
+    # set-transformer ablation: per-colour-index summaries, everything else as fuse_hz
+    'fuse_hz_summary': dict(K=3, M=2, use_colour=True, learn_hsys=True, pretrain=True, fuse_hz=True,
+                            colour_encoder='summary'),
 }
 KEYS = ['tok_num', 'tok_cat', 'mask', 'orb', 'H', 'Herr', 'logD', 's_logD', 'is_neo']
 
@@ -79,7 +83,8 @@ def main():
     log(f'config={a.config} seed={a.seed} {cfg}')
 
     model = NEO140(D['orb'].shape[1], D['vocab_sizes'], K=cfg['K'], M=cfg['M'],
-                   use_colour=cfg['use_colour'], learn_hsys=cfg['learn_hsys'], fuse_hz=cfg.get('fuse_hz', False))
+                   use_colour=cfg['use_colour'], learn_hsys=cfg['learn_hsys'], fuse_hz=cfg.get('fuse_hz', False),
+                   colour_encoder=cfg.get('colour_encoder', 'set'))
     if not cfg['learn_hsys']:
         with torch.no_grad():
             model.log_hsys.fill_(math.log(1e-3))
