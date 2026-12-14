@@ -80,30 +80,41 @@ def fig_architecture(out):
 
 
 # ---------------------------------------------------------------- Fig 2
-def fig_data(out, D):
-    split = np.array(D['split']); Dm = 10 ** D['logD'].numpy()
+def fig_data(out, D, exclude=()):
+    # labels rounded to 1 cm so that objects labelled exactly 70 or 140 m fall in the bin their label implies
+    split = np.array(D['split']); Dm = np.round(10 ** D['logD'].numpy().astype(np.float64), 2)
     ncat = D['n_cat'].numpy(); npair = D['n_pair'].numpy()
-    neo = np.isin(split, ['neo_train', 'neo_val', 'neo_test'])
-    fig, ax = plt.subplots(1, 2, figsize=(7.2, 2.8))
+    neo = np.isin(split, ['neo_train', 'neo_val', 'neo_test']) & ~np.isin(np.array(D['name']), list(exclude))
+    nw = neo & np.isin(split, ['neo_train', 'neo_val']); nt = neo & (split == 'neo_test')
+    fig, ax = plt.subplots(1, 2, figsize=(7.2, 3.0))
     bins = np.logspace(1, 4.5, 36)
-    ax[0].hist(Dm[np.isin(split, ['neo_train', 'neo_val'])], bins, color=C['blue'], alpha=0.75, label='NEOWISE (train + val), n = 1245')
-    ax[0].hist(Dm[split == 'neo_test'], bins, color=C['orange'], alpha=0.75, label='Spitzer/other (test), n = 885')
-    ax[0].axvline(140, color=C['black'], ls='--', lw=0.9); ax[0].text(150, ax[0].get_ylim()[1] * 0.55, '140 m', fontsize=7)
-    ax[0].set_xscale('log'); ax[0].set_xlabel('Infrared diameter (m)'); ax[0].set_ylabel('NEOs'); ax[0].legend(fontsize=7)
+    # (a) filled NEOWISE histogram, test set as an outline on top, so neither hides the other
+    ax[0].hist(Dm[nw], bins, color=C['sky'], alpha=0.55, lw=0,
+               label=f'NEOWISE (train + val), n = {nw.sum():,}')
+    ax[0].hist(Dm[nt], bins, histtype='step', color=C['red'], lw=1.4,
+               label=f'Spitzer/other (test), n = {nt.sum():,}')
+    top = ax[0].get_ylim()[1]; ax[0].set_ylim(0, top * 1.45)          # headroom for the legend
+    ax[0].axvline(140, color=C['black'], ls='--', lw=0.9)
+    ax[0].text(128, top * 1.36, '140 m', fontsize=7, ha='right', va='center')
+    ax[0].set_xscale('log'); ax[0].set_xlabel('Infrared diameter (m)'); ax[0].set_ylabel('NEOs')
+    ax[0].legend(fontsize=7, loc='upper right', handlelength=1.4, borderaxespad=0.2)
     ax[0].set_title('a  Labelled near-Earth objects')
     edges = np.array([10, 70, 140, 280, 500, 1000, 3000, 40000]); mid = np.sqrt(edges[:-1] * edges[1:])
     fc, fp, nn = [], [], []
     for lo, hi in zip(edges[:-1], edges[1:]):
         s = neo & (Dm >= lo) & (Dm < hi); nn.append(s.sum())
         fc.append((ncat[s] > 0).mean()); fp.append(((ncat[s] > 0) | (npair[s] > 0)).mean())
-    ax[1].plot(mid, fc, 'o-', color=C['grey'], label='catalogue colours')
-    ax[1].plot(mid, fp, 's-', color=C['green'], label='catalogue or ZTF pair colour')
-    for x, y, n in zip(mid, fp, nn):
-        ax[1].text(x, y + 0.04, f'{n}', ha='center', fontsize=6.5, color='#444444')
-    ax[1].axvline(140, color=C['black'], ls='--', lw=0.9)
-    ax[1].set_xscale('log'); ax[1].set_ylim(0, 1); ax[1].set_xlabel('Infrared diameter (m)')
-    ax[1].set_ylabel('Fraction with photometry'); ax[1].legend(fontsize=7, loc='upper left')
+    ax[1].axvline(140, color=C['black'], ls='--', lw=0.9, zorder=1)
+    ax[1].plot(mid, fc, 'o-', color=C['grey'], label='catalogue colours', zorder=2)
+    ax[1].plot(mid, fp, 's-', color=C['green'], label='catalogue or ZTF pair colour', zorder=3)
+    for x, y, n in zip(mid, fp, nn):   # counts to the upper left of each point, on a white patch
+        ax[1].annotate(f'{n}', (x, y), xytext=(-5, 6), textcoords='offset points', ha='right', va='bottom',
+                       fontsize=6.5, color='#444444', zorder=4,
+                       bbox=dict(boxstyle='square,pad=0.08', fc='white', ec='none'))
+    ax[1].set_xscale('log'); ax[1].set_ylim(0, 1); ax[1].set_xlim(15, 25000); ax[1].set_xlabel('Infrared diameter (m)')
+    ax[1].set_ylabel('Fraction with photometry'); ax[1].legend(fontsize=7, loc='lower right')
     ax[1].set_title('b  Colour coverage (numbers: NEOs per bin)')
+    fig.tight_layout(w_pad=2.0)
     save(fig, out, 'fig2_data.png')
 
 
@@ -377,7 +388,7 @@ def main():
     Rpair = json.load(open(os.path.join(S, 'out', 'results_pair.json')))
     R1 = json.load(open(os.path.join(S, 'out', 'results_r1.json')))
     Rztf = json.load(open(os.path.join(S, 'out', 'results_ztf_ref.json')))
-    fig_architecture(a.out); fig_data(a.out, D)
+    fig_architecture(a.out); fig_data(a.out, D, exclude=fl.index[fl['exclude'].fillna(False).astype(bool)])
     st = fig_ztf(a.out, os.path.join(S, 'out', 'ztf_pairs.csv'), a.bft)
     fig_scatter(a.out, D, te, keep, base, preds); fig_forest(a.out, Rpair, R1, Rztf)
     fig_reliability(a.out, D, te, keep, base, preds)
