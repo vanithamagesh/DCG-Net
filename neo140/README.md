@@ -24,13 +24,16 @@ a calibrated probability that the asteroid is larger than 140 m.
 | `make_animation.py` | Spitzer time-lapse of an asteroid (supplementary videos; GIF and MP4, needs ffmpeg for MP4) |
 | `technical_analyses.py` | Section 6.12 and Tables 13–14: H offset and scatter sensitivity, uncertainty budget, residuals by H, validation vs test offset, NEATM beaming-parameter sensitivity |
 | `ablation_summary.py` | Table 6: set-transformer ablation (per-colour summaries, config `fuse_hz_summary`) against the phase-curve reference, paired bootstrap under both scoring rules |
+| `crossfit_finetune.py` | Selection-aware cross-fitted fine-tuning: continues training the reference model on NEOWISE NEOs plus non-NEOWISE NEOs from 4 of 5 test folds (optionally with a NEOWISE-flag input) and predicts the held-out fold; `control` repeats the extra fine-tuning on NEOWISE NEOs only |
+| `eval_crossfit.py` | Evaluation of the cross-fitted models against the reference, TabPFN and their mixtures, both scoring rules, label- and H-defined 140 m windows |
 | `manuscript/` | Manuscript (Markdown, Word, PDF), supplementary tables, all figures |
 
 Checkpoint folders map to the manuscript as follows: `runs1_catalogue_ablations`
 (Table 5 ablations), `runs2_catalogue_only` (catalogue colours), `runs3_ztf`
 (averaged ZTF colours), `runs4_pair` (same-night pair colours), `runs5_phys`
 (phase-curve physics; `phys_full` is the reference model), `runs7_summary` (set-transformer
-ablation with per-colour summaries, Table 6), `runs_orbit` (orbit-only).
+ablation with per-colour summaries, Table 6), `runs8_crossfit` (cross-fitted
+fine-tuning, test predictions only), `runs_orbit` (orbit-only).
 
 ### Install
 
@@ -104,6 +107,11 @@ for s in 0 1 2; do python train.py --data out/dataset_phys.pt --config fuse_hz -
 ```bash
 for s in 0 1 2; do python train.py --data out/dataset_phys.pt --config fuse_hz_summary --seed $s --threads 1 --out runs7/phys_summary_s$s; done
 python ablation_summary.py . out/summary_ablation.json
+```
+
+```bash
+for c in control mix mix_flag; do for s in 0 1 2; do python crossfit_finetune.py --scratch . --config $c --seed $s --out runs8/cf_${c}_s$s; done; done
+python eval_crossfit.py . out/crossfit_eval.json
 ```
 
 ```bash
